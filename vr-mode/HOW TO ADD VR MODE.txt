@@ -1,0 +1,95 @@
+SEVENTEEN VILLAS TOUR · VR MODE
+================================
+
+What this adds
+--------------
+A VR button (goggles icon) in the tour's toolbar, and "View in VR headset / VR box"
+on the start screen.
+
+  • VR headset (Meta Quest, Pico, Apple Vision Pro): the tour opens in full 3D VR.
+    Point the controller at a ring and pull the trigger to walk there (or pinch with
+    your hand). Press A, B, X or Y for the menu. Push the thumbstick left or right
+    to turn.
+
+  • Phone in a VR box (Cardboard-style): the screen splits in two, one picture per
+    eye, and the view follows your head. Look at a ring for a moment to walk there.
+    Look down at your feet and rest your gaze on "Menu" to open the list of places.
+
+  • In VR you also get: the gold 3D pins (mosque, park, commercial) with their 3D
+    views and plans, the guided tour, the voice guide, and English or Urdu.
+
+  • On a computer, the VR button shows how to use it and lets you preview the
+    split-screen view (drag to look around).
+
+When someone leaves VR, the normal tour opens at the place they reached.
+
+
+How to add it on your Mac
+-------------------------
+1. Copy these two files into your tour folder, next to index.html
+   (the folder that also has the panos, thumbs and media folders):
+      vr.js
+      Add VR mode (Mac).command
+
+2. Double-click "Add VR mode (Mac).command".
+   If the Mac says it can't open it because it's from an unidentified developer:
+   right-click the file, choose Open, then click Open again.
+
+3. A Terminal window says "VR mode added." Your old page is kept as
+   "index (before VR).html". Running it again changes nothing.
+
+To undo: delete index.html and rename "index (before VR).html" back to index.html.
+
+
+If the double-click doesn't work: add it by hand
+-------------------------------------------------
+Open index.html in a text editor (TextEdit: Format > Make Plain Text first).
+Go to the very end of the file. It ends like this:
+
+    showDock(true);
+    }
+    </script>
+    </body>
+    </html>
+
+A) Paste these lines just above that lone "}" line:
+
+try { window.SVTOUR = {S, byId, fetchPano, go:(id,y,p)=>go(id,y,p), cur:()=>cur, viewer:()=>viewer,
+  PROJ: typeof PROJ!=="undefined"?PROJ:{}, GROUPS: typeof GROUPS!=="undefined"?GROUPS:{}, NARR: typeof NARR!=="undefined"?NARR:null, UR: typeof UR!=="undefined"?UR:null,
+  tr: typeof tr==="function"?tr:(s=>s), track: typeof track==="function"?track:null, toast: typeof toast==="function"?toast:null,
+  lang:()=>typeof LANG!=="undefined"?LANG:"en", voiceOn:()=>typeof voiceOn!=="undefined"&&!!voiceOn, playing:()=>typeof playT!=="undefined"&&!!playT,
+  stopPlay:()=>{ if (typeof stopPlay==="function") stopPlay(); }, rotOn:()=>typeof rotOn==="undefined"||!!rotOn}; } catch(e) { console.warn("VR mode hook", e); }
+
+B) Paste this line just above </body>:
+
+    <script src="vr.js"></script>
+
+Save, and keep vr.js in the same folder as index.html.
+
+
+Important: VR needs a secure web address (https://)
+---------------------------------------------------
+Headsets and phones only allow VR and the motion sensor on pages opened from an
+https:// address. So:
+
+  • Upload the whole tour folder (index.html, vr.js, panos, thumbs, media) to your
+    website, for example https://www.seventeenvillas.com/tour/
+  • Opening index.html straight from the Mac's disk, or from a local network
+    address like http://192.168..., will show the tour but VR will not start.
+  • Free https hosting also works for testing: Netlify Drop, GitHub Pages,
+    Cloudflare Pages.
+
+Then:
+  • Quest / Pico: open the tour link in the headset's own browser, start the tour
+    and press the VR button, then "Enter VR" if the headset asks.
+  • Phone VR box: open the link on the phone, press the VR button (allow
+    "motion and orientation" if an iPhone asks), turn the phone sideways and put
+    it in the box. To leave, take the phone out and tap "Exit VR".
+
+
+Picture quality in a headset
+----------------------------
+A headset magnifies the photo a lot. The site photos (4096 x 2048) look fine.
+The house interior photos are only 1774 x 887, so they will look soft in VR.
+If you can, export the interiors again at 4096 x 2048 or larger (6000 x 3000 is
+better) with the same file names (panos/06.jpg to panos/14.jpg).
