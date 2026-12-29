@@ -14,6 +14,8 @@ Upload the whole folder except `build/`, for example to `/walkthrough/`, then ei
         style="width:100%;height:min(86vh,900px);border:0;border-radius:20px"></iframe>
 ```
 
+WordPress / Elementor: upload the folder to the site root over FTP or the hosting file manager, then paste the iframe code into an HTML widget.
+
 Links can open a floor, home or room directly: `index.html?floor=4&unit=bed2&room=kitchen`
 (floors `R 8 7 6 5 4 3 2 1 M G`, homes `bed2 bed1 studio`, rooms `living kitchen bed1 bed2 bath1 bath2 balcony`).
 
