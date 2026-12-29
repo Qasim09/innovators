@@ -1,0 +1,5 @@
+export { WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, BufferGeometry, BufferAttribute, Float32BufferAttribute, SphereGeometry, MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, Texture, Color, Vector2, Vector3, Quaternion, Matrix4, Euler, Raycaster, Plane, CatmullRomCurve3, WebGLCubeRenderTarget, CubeCamera, PMREMGenerator, WebGLRenderTarget, LineSegments, LineBasicMaterial, ShaderChunk, SRGBColorSpace, NoColorSpace, RepeatWrapping, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, HalfFloatType, DoubleSide, BackSide, FrontSide, AdditiveBlending, CustomBlending, NormalBlending, ACESFilmicToneMapping, AgXToneMapping, NeutralToneMapping, Fog, Box3, Sphere } from 'three';
+export { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+export { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+export { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+export { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Souk 3D Walkthrough</title>
+<meta name="claude:search" content="Interactive 3D walkthrough of The Souk, a mixed-use tower beside Mumtaz City, Islamabad West. Orbit the building at dusk, pick a floor, fly into a 2 bed, 1 bed or studio apartment, see it as a roofless floor plan, then walk from room to room.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Walk through The Souk in 3D: the tower, its floors and its apartments.">
+<meta name="theme-color" content="#0a2420">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Nunito+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="load">
+<canvas id="gl" tabindex="0" aria-label="3D view of The Souk. Drag to look around."></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="veil"></div>
+
+<header>
+  <button class="brand" id="home" aria-label="The Souk, back to the tower"><img src="img/logo-light.png" alt=""><span>The Souk</span></button>
+  <a class="cta" id="book" target="_blank" rel="noopener">Book a visit</a>
+</header>
+
+<section id="intro" class="ui">
+  <h1>Where business meets lifestyle</h1>
+  <p>Beside Mumtaz City, Islamabad West. Choose a floor to step inside.</p>
+</section>
+<nav id="floors" class="ui" aria-label="Floors"></nav>
+<div id="tip" role="status"></div>
+<p id="hint" class="ui"></p>
+
+<aside id="panel" aria-live="polite"></aside>
+
+<section id="room" class="ui">
+  <p id="roomhome"></p><h2 id="roomname"></h2><p id="roomdims"></p>
+  <div class="pills"><button id="tour">Walk me through</button><button id="plan">Back to floor plan</button></div>
+</section>
+<nav id="strip" aria-label="Rooms"></nav>
+
+<p id="note">Artist’s impression. Layouts, finishes and views may change.</p>
+<div id="load"><img src="img/logo-light.png" alt="The Souk"><div class="bar"><i></i></div><p>Preparing the building</p></div>
+
+<script src="config.js"></script>
+<script src="vendor/three.bundle.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>
