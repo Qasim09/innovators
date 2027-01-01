@@ -9,7 +9,7 @@ from shapely import affinity
 from lib import *
 import furn as fu, walk
 from sky import SUN
-ARG = [a for a in sys.argv[1:] if a[0] != '-']; WHO = ARG[0]; ALL = WHO == 'floor'; N = 0 if ALL else int(WHO); SIZE = int(ARG[1]) if len(ARG) > 1 else (4096 if ALL else 1536); SPP = int(ARG[2]) if len(ARG) > 2 else (24 if ALL else 48)
+ARG = [a for a in sys.argv[1:] if a[0] != '-']; WHO = ARG[0]; ALL = WHO == 'floor'; N = 0 if ALL else int(WHO); SIZE = int(ARG[1]) if len(ARG) > 1 else (4096 if ALL else 1536); SPP = int(ARG[2]) if len(ARG) > 2 else (24 if ALL else 64)
 HERE = os.path.dirname(os.path.abspath(__file__)); D = json.load(open(HERE+'/rooms34.json')); L34 = {u['n']: u for u in json.load(open(HERE+'/layout34.json'))['units']}
 def once(ops):         # the sheet sometimes draws one opening as two strips on top of each other: keep one
     out = []
@@ -342,5 +342,5 @@ def finish(name, meta, free, x0, y0, C):
     pickle.dump(dict(meta=meta, main=extract(ob, uv=True, tags=np.array(tm) if ALL else None), leaf=extract(leaf, vcol=vc, tags=np.array(tl) if ALL else None) if leaf else []), open(f'{WORK}/{name}.pkl', 'wb')); print('baked', name)
 OUT_ = lambda c, n: 1
 ctx = None
-reset(WORK+'/sky.exr', 1.15, SPP)
+reset(WORK+'/sky.exr', 1.15, SPP); bpy.context.scene.cycles.sample_clamp_indirect = 2.5; import lib; lib.BOUNCE = .5 if ALL else 1.5
 exec(open(HERE+('/floor34_all.py' if ALL else '/floor34_one.py')).read())

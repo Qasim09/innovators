@@ -16,8 +16,31 @@ def raster(meshes, size):
             uu = np.clip(np.broadcast_to(u, k.shape)[k], 0, 1)[:, None]; vv = np.clip(np.broadcast_to(v, k.shape)[k], 0, 1)[:, None]; w = 1-uu-vv
             s = np.s_[y0:y1+1, x0:x1+1]; pos[s][k] = w*P[t, 0]+uu*P[t, 1]+vv*P[t, 2]; nor[s][k] = w*N[t, 0]+uu*N[t, 1]+vv*N[t, 2]; hit[s] |= k
     return pos, nor, hit
+def flats(P, N, C, I):
+    """Walls, floors, ceilings and table tops: every flat surface is laid out as one picture and cleaned with Open Image Denoise,
+    so the light runs evenly over a whole wall. Returns the clean light and which texels were done."""
+    import pyoidn
+    from scipy.ndimage import map_coordinates, gaussian_filter
+    out = np.zeros_like(C); done = np.zeros(len(P), bool); q = np.round(N*50); off = np.round((P*N).sum(1)/.004); key = np.concatenate([q, off[:, None]], 1).astype(np.int64)
+    u, inv, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True); inv = inv.ravel(); order = np.argsort(inv, kind='stable'); start = np.concatenate([[0], np.cumsum(cnt)])
+    clean = lambda a: np.maximum(pyoidn.denoise(np.ascontiguousarray(a, np.float32), hdr=True, filter_type='RTLightmap') if LM else pyoidn.denoise(np.ascontiguousarray(a, np.float32), hdr=True), 0)
+    for g in np.flatnonzero(cnt > 250):
+        t = order[start[g]:start[g+1]]; p = P[t]; n = N[t[0]]; a = np.cross(n, [0, 1, 0] if abs(n[1]) < .9 else [1, 0, 0]); a /= np.linalg.norm(a); b = np.cross(n, a); q2 = np.stack([p@a, p@b], 1); lo = q2.min(0); ext = np.ptp(q2, axis=0)
+        if ext.min() < .10: continue
+        tree = cKDTree(q2); d, _ = tree.query(q2[::max(1, len(q2)//4000)], k=2, workers=-1); h = float(np.clip(np.median(d[:, 1]), .006, .08)); w, hh = (np.ceil(ext/h).astype(int)+17)
+        if w*hh > 9e6: continue
+        X, Y = np.meshgrid((np.arange(w)-8)*h+lo[0], (np.arange(hh)-8)*h+lo[1]); _, j = tree.query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1); at = (q2-lo)/h+8; res = 0
+        for src, soft in ((C, 0), (I, .05)):
+            im = clean(src[t][j].reshape(hh, w, 3))
+            if soft: im = gaussian_filter(im, (soft/h, soft/h, 0), mode='nearest')
+            res = res+np.stack([map_coordinates(im[..., c], [at[:, 1], at[:, 0]], order=1, mode='nearest') for c in range(3)], 1)
+        out[t] = res; done[t] = True
+    print('  flat surfaces', round(done.mean(), 2), 'of the texels'); return out, done
+LM = True
 def smooth(six, meshes):
-    rgb, ind = six[..., :3], six[..., 3:]; size = rgb.shape[0]; pos, nor, hit = raster(meshes, size); hit &= six.sum(-1) > 0; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6); C = rgb[hit].astype(np.float32); n = len(P); rng = np.random.default_rng(1)
+    rgb, ind = six[..., :3], six[..., 3:]; size = rgb.shape[0]; pos, nor, hit = raster(meshes, size); hit &= six.sum(-1) > 0; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)
+    Cl, done = flats(P, N, rgb[hit].astype(np.float32), ind[hit].astype(np.float32)); full_ = hit.copy(); rest = hit.copy(); rest[hit] = ~done; out = rgb.copy(); out[hit] = Cl
+    hit = rest; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6); C = rgb[hit].astype(np.float32); n = len(P); rng = np.random.default_rng(1)
     key = np.concatenate([P, N*.22], 1).astype(np.float32)          # different facings are far apart
     lum = lambda c: np.maximum(c@np.array([.3, .55, .15], np.float32), 1e-3)
     def run(tree, src, val, gd, gs, k, sig, chunk=60000, edge=.30):
@@ -34,4 +57,4 @@ def smooth(six, meshes):
     def coarse(X, share, k, sig, edge): s = rng.random(n) < share; g = lum(X); return run(cKDTree(key[s]), key[s], X[s], g, g[s], k, sig, edge=edge)
     C = calm(C, 40, 6); g = lum(run(full, key, C, None, None, 56, .8)); A = run(full, key, C, g, g, 90, .85, edge=.6); A = coarse(A, .2, 60, .85, .38); A = coarse(A, .06, 28, .85, .22)
     B = calm(ind[hit].astype(np.float32), 40, 4); B = run(full, key, B, None, None, 48, .8); B = coarse(B, .16, 60, .8, .6); B = coarse(B, .03, 40, .75, .35); A = A+B
-    out = rgb.copy(); out[hit] = A; print('  smoothed', n, 'texels'); return out, hit
+    out[hit] = A; print('  smoothed', n, 'texels'); return out, full_

@@ -238,6 +238,7 @@ def unwrap(ob, size, island, gap=3, seen=None):
         uv[L] = (t+np.array(pos[i]))/size
     lay.foreach_set('uv', uv.astype(np.float32).ravel()); me.update()
 
+BOUNCE = .25       # bounced-light samples per direct sample
 def bake_lightmap(ob, size, samples, margin=2, island=.0012, seen=None):
     me = ob.data; select(ob)
     while len(me.uv_layers) < 1: me.uv_layers.new(name='lm')
@@ -247,7 +248,7 @@ def bake_lightmap(ob, size, samples, margin=2, island=.0012, seen=None):
         n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = img; m.node_tree.nodes.active = n
     sc = bpy.context.scene; sc.cycles.samples = samples; sc.render.bake.margin = margin; sc.render.bake.margin_type = 'EXTEND'
     out = []        # direct light keeps its shadow edges; bounced light is soft, so it needs fewer samples and takes heavier smoothing
-    for kind, n in (('DIRECT', samples), ('INDIRECT', max(8, samples//4))):
+    for kind, n in (('DIRECT', samples), ('INDIRECT', max(8, int(samples*BOUNCE)))):
         sc.cycles.samples = n; t = time.time(); bpy.ops.object.bake(type='DIFFUSE', pass_filter={kind}, use_clear=True, margin=margin); a = np.empty(size*size*4, np.float32); img.pixels.foreach_get(a); out.append(a.reshape(size, size, 4)[..., :3].copy()); print(kind, n, round(time.time()-t), 's', flush=True)
     return np.concatenate(out, -1)
 
