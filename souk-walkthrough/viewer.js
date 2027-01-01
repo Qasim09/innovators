@@ -170,8 +170,19 @@ function home(id) {
   return homes[id] = Promise.all([geo(id), lightmap(id), geo(id + '_leaf')]).then(function (r) {
     var g = new T.Group(), m = r[0].meta; build(r[0], { lm: r[1], scale: m.scale }, g); build(r[2], { vs: r[2].meta.vs }, g);
     var h = { id: id, g: g, m: m, ceil: g.children.filter(function (o) { return CEIL.test(o.name); }), rooms: m.rooms, env: {} }; m.rooms.forEach(function (q) { h[q.id] = q; }); h.floor = bytes(m.walk.b); h.real = !!m.pos; h.hall = /^w\d/.test(id); g.visible = false;
+    [id, id + '_lm', id + '_leaf'].forEach(function (n) { delete scripts[n]; });      // the packed files are no longer needed
     if (h.hall) { g.children.forEach(function (o) { o.material.polygonOffset = true; o.material.polygonOffsetFactor = 1.5; o.material.polygonOffsetUnits = 4; }); plates(h); } scene.add(g); return h;
   }).catch(function (e) { delete homes[id]; throw e; });
+}
+/* every floor and every apartment has its own light picture, so only the last few stay in memory */
+var RECENT = [];
+function wipe(h) { Object.keys(h.env).forEach(function (k) { var e = h.env[k]; if (e.rt && scene.environment !== e) e.rt.dispose(); }); h.env = {}; }
+function trim(h) {
+  if (!h.real) return; RECENT = RECENT.filter(function (o) { return o !== h; }); RECENT.unshift(h); var rooms = PHONE ? 2 : 6, halls = PHONE ? 1 : 2;
+  RECENT = RECENT.filter(function (o) {
+    if ((o.hall ? halls-- : rooms--) > 0 || o === S.home || o === STOREY || F && F.big === o) return true;
+    delete homes[o.id]; scene.remove(o.g); wipe(o); o.g.traverse(function (m) { if (!m.geometry) return; m.geometry.dispose(); [m.material, m.mat].forEach(function (q) { if (!q) return; if (q.lightMap) q.lightMap.dispose(); if (/plate/.test(m.name) && q.map) q.map.dispose(); q.dispose(); }); }); return false;
+  });
 }
 /* homes built from the sheets stand at their own place and angle; everything about them is kept in their own axes */
 function out(h, x, y, z) { return h.g.localToWorld(V(x, y, z)); }
@@ -193,7 +204,7 @@ function roomEnv(h, id) {        // what glossy surfaces reflect, captured once 
     var q = h[id], t = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType }), c = new T.CubeCamera(.05, 3000, t), was = { t: W.tower.visible, c: h.ceil[0].visible, d: dome.visible, g: h.g.visible, e: scene.environment };
     h.g.visible = true; W.tower.visible = h.real; if (h.real) shell(h, true); dome.visible = false; band.visible = false; h.ceil.forEach(function (o) { o.visible = true; }); scene.environment = envSky;
     c.position.set(mix(q.cam[0], q.look[0], .45), 1.35, mix(q.cam[2], q.look[2], .45)).applyMatrix4(h.g.matrixWorld); scene.add(c); c.update(R, scene); scene.remove(c);
-    var pm = new T.PMREMGenerator(R); h.env[id] = pm.fromCubemap(t.texture).texture; pm.dispose(); t.dispose();
+    var pm = new T.PMREMGenerator(R); var rt = pm.fromCubemap(t.texture); h.env[id] = rt.texture; h.env[id].rt = rt; pm.dispose(); t.dispose();
     W.tower.visible = was.t; dome.visible = was.d; h.g.visible = was.g; scene.environment = was.e; h.ceil.forEach(function (o) { o.visible = was.c; });
   }
   return h.env[id];
@@ -328,7 +339,7 @@ var DIM = function (f) { return f.y0 < 0 ? 1 : .42; };
 async function floorView(f, quick) {
   if (S.busy || (S.view === 'floor' && S.floor === f)) return; S.busy = true; body.classList.add('busy'); body.classList.remove('info'); touched = true; if (S.view === 'tower') mark(f); var z;
   try { z = await makeFloor(f); } catch (e) { console.error(e); S.busy = false; body.classList.remove('busy'); band.want = 0; hint('That floor did not load. Check your connection and try again.'); return; }
-  body.classList.remove('busy'); var c0 = Math.min(CUT.constant, 41), a0 = dome.material.uniforms.a.value, flat = !!S.flat, old = F; F = null; if (old) { F = old; dropFloor(); } F = z; if (z.big) z.big.g.visible = true; scene.add(z.g); S.floor = f; S.unit = null; S.kind = null; S.st = null; tint(); squash(flat ? 0 : 1); band.want = 0; near(.4);
+  body.classList.remove('busy'); var c0 = Math.min(CUT.constant, 41), a0 = dome.material.uniforms.a.value, flat = !!S.flat, old = F; F = null; if (old) { F = old; dropFloor(); } F = z; if (z.big) { z.big.g.visible = true; trim(z.big); } scene.add(z.g); S.floor = f; S.unit = null; S.kind = null; S.st = null; tint(); squash(flat ? 0 : 1); band.want = 0; near(.4);
   orbit = floorOrbit(z, flat); var p = orbitPos(orbit); view('floor'); floorPanel(); marks(); hint(flat ? 'Drag to move, scroll to zoom. Click a unit for details.' : 'Drag to turn, right-drag to move, scroll to zoom. Click a unit for details.');
   if (quick) { CUT.constant = z.y - .02; setDome(DIM(f)); cam.position.copy(p); cam.fov = planFov(); cam.updateProjectionMatrix(); cam.quaternion.copy(lookQuat(p, orbit.t)); S.busy = false; return; }
   var way = old ? [p] : [cam.position.clone().lerp(p, .5).add(V(0, 9, 0)), p]; S.busy = false;
@@ -411,9 +422,9 @@ async function stepInside(u) {
   if (S.busy || !u || u.kind === 'shop') return; S.busy = true; body.classList.add('busy'); var h, f = S.floor; try { var own = ready(f, u.n); if (own) await storey(f); h = await home(own ? 'a' + f.plan + '_' + u.n : u.kind); } catch (e) { S.busy = false; body.classList.remove('busy'); hint('That home did not load. Check your connection and try again.'); return; }
   body.classList.remove('busy'); seat(h, f); view('fly'); var a = V(u.at[0] - 5, F.y, u.at[1] - 45.6), d = V(a.x, F.y + 3.2, a.z + 1.6), v = $('#veil'); v.style.background = '#0a201d';
   await flight({ points: [cam.position.clone().lerp(a, .5).add(V(0, 2, 0)), d], q: lookQuat(d, a), fov: 46, time: 1.5, ease: function (t) { return t * t * (1.6 - .6 * t); }, at: [[.62, function () { veil(1, 380); }]] });
-  S.back = f; closeFloor(true); near(.05); S.home = h; S.from = u; outside(true); var c = front(h); scene.environment = roomEnv(h, c.id); W.tower.visible = h.real; h.g.visible = true; ceiling(h, false); setDome(1); orbit = planOrbit(h); var p = orbitPos(orbit); cam.position.copy(p).add(V(0, 7, 0)); cam.fov = planFov(); cam.updateProjectionMatrix(); cam.quaternion.copy(lookQuat(p, orbit.t)); veil(0, 600); setTimeout(function () { v.style.background = ''; }, 650); S.busy = false; plan();
+  S.back = f; closeFloor(true); near(.05); S.home = h; trim(h); S.from = u; outside(true); var c = front(h); scene.environment = roomEnv(h, c.id); W.tower.visible = h.real; h.g.visible = true; ceiling(h, false); setDome(1); orbit = planOrbit(h); var p = orbitPos(orbit); cam.position.copy(p).add(V(0, 7, 0)); cam.fov = planFov(); cam.updateProjectionMatrix(); cam.quaternion.copy(lookQuat(p, orbit.t)); veil(0, 600); setTimeout(function () { v.style.background = ''; }, 650); S.busy = false; plan();
 }
-function seat(h, f) { if (h.real) { h.g.position.set(h.m.pos[0], f.y0 + .13, h.m.pos[1]); h.g.rotation.y = h.m.rot; h.g.scale.y = 1; h.m.unit = h.hall ? 0 : +h.id.split('_')[1]; } else h.g.position.set(OX[h.id], f.y0 + .13, -1.2); h.g.updateMatrixWorld(true); h.env = {}; }
+function seat(h, f) { if (h.real) { h.g.position.set(h.m.pos[0], f.y0 + .13, h.m.pos[1]); h.g.rotation.y = h.m.rot; h.g.scale.y = 1; h.m.unit = h.hall ? 0 : +h.id.split('_')[1]; } else h.g.position.set(OX[h.id], f.y0 + .13, -1.2); h.g.updateMatrixWorld(true); wipe(h); }
 /* ---------- the corridors: in from the plan, and through any front door ---------- */
 async function walkFloor() {
   if (S.busy || !F || !F.big) return; S.busy = true; var f = S.floor, h = F.big, r = h.rooms[0], v = $('#veil'); view('fly'); v.style.background = '#0a201d'; var a = V(r.cam[0], F.y, r.cam[2]), d = V(a.x, F.y + 3.4, a.z + 1.2);
@@ -421,7 +432,7 @@ async function walkFloor() {
   closeFloor(true); S.from = null; arrive(h, f, V(r.cam[0], EYE, r.cam[2]), V(r.look[0], r.look[1], r.look[2]), r);
 }
 function arrive(h, f, at, to, r) {      // stand inside h, in its own axes
-  seat(h, f); if (S.home && S.home !== h) S.home.g.visible = false; S.home = h; S.floor = f; near(.05); if (h.hall) { without(h, 0); paintPlates(h, f); } h.g.visible = true; outside(true); setDome(0); ceiling(h, true);
+  seat(h, f); if (S.home && S.home !== h) S.home.g.visible = false; S.home = h; trim(h); S.floor = f; near(.05); if (h.hall) { without(h, 0); paintPlates(h, f); } h.g.visible = true; outside(true); setDome(0); ceiling(h, true);
   var p = out(h, at.x, at.y, at.z); cam.position.copy(p); cam.quaternion.copy(lookQuat(p, out(h, to.x, to.y, to.z))); cam.fov = fit(r ? r.fov || 66 : 66); cam.updateProjectionMatrix(); setLook(cam.quaternion); S.room = r ? r.id : null; view('room'); hint(PHONE ? '' : h.hall ? 'Click a front door to go in. Click the floor or use the arrow keys to walk.' : 'Drag to look around. Click the floor or use the arrow keys to walk.');
   if (r) { scene.environment = roomEnv(h, r.id); ui(); } else whereAmI(); veil(0, 600); var v = $('#veil'); setTimeout(function () { v.style.background = ''; }, 650); S.busy = false;
 }
@@ -486,7 +497,7 @@ function ui() {
 }
 async function swap(unit) {
   if (S.busy || !S.home || unit === S.home.id) return; S.busy = true; body.classList.add('busy'); var h; try { h = await home(unit); } catch (e) { S.busy = false; body.classList.remove('busy'); return; } body.classList.remove('busy');
-  var v = $('#veil'); v.style.background = '#0a201d'; veil(1, 260); await wait(280); S.home.g.visible = false; S.home = h; h.env = {}; h.g.position.set(OX[unit], S.floor.y0 + .13, -1.2); h.g.updateMatrixWorld(true); setDome(0); scene.environment = roomEnv(h, h.living.id); setDome(1); h.g.visible = true; ceiling(h, false);
+  var v = $('#veil'); v.style.background = '#0a201d'; veil(1, 260); await wait(280); S.home.g.visible = false; S.home = h; wipe(h); h.g.position.set(OX[unit], S.floor.y0 + .13, -1.2); h.g.updateMatrixWorld(true); setDome(0); scene.environment = roomEnv(h, h.living.id); setDome(1); h.g.visible = true; ceiling(h, false);
   orbit = planOrbit(h); cam.position.copy(orbitPos(orbit)); cam.quaternion.copy(lookQuat(cam.position, orbit.t)); ui(); veil(0, 420); setTimeout(function () { v.style.background = ''; }, 460); S.busy = false;
 }
 async function leave(up) {

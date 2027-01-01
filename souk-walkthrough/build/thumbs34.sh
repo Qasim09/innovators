@@ -1,9 +1,10 @@
 #!/bin/sh
-# thumbnails of the fully built floors: sh thumbs34.sh [unit ... | hall]   (without arguments: everything, three browsers at a time)
-T=${TMPDIR:-/tmp}/souk-thumbs; export BARE=1 SIZE=480x300
+# thumbnails of the fully built floors: [FLOOR=34|67|5] sh thumbs34.sh [unit ... | hall]   (without arguments: everything, three browsers at a time)
+T=${TMPDIR:-/tmp}/souk-thumbs; F=${FLOOR:-34}; export BARE=1 SIZE=480x300 F
 jobs() { node -e '
-const u = process.argv[1]; if (u === "hall") console.log(["liftw","court","north","stair","east","south","lifts","west"].map(r => `r_w34_${r}:3:hall:${r}`).join(" "));
-else { const a = require("./layout34.json").units.find(x => x.n === +u); console.log([...a.rooms.map(r => r.id), ...(a.n === 6 ? [] : ["balcony"])].map(r => `r_a34_${u}_${r}:3:a${u}:${r}`).join(" ")); }' "$1"; }
-[ $# = 0 ] && set -- hall $(seq 1 22)
+const u = process.argv[1], F = process.env.F, fl = F[0]; if (u === "hall") console.log(["liftw","court","north","stair","east","south","lifts","west"].map(r => `r_w${F}_${r}:${fl}:hall:${r}`).join(" "));
+else { const a = require(`./layout${F}.json`).units.find(x => x.n === +u), out = a.bal.length && a.bal[0].length < 6;      /* the round corner has windows only */
+console.log([...a.rooms.map(r => r.id), ...(out ? ["balcony"] : [])].map(r => `r_a${F}_${u}_${r}:${fl}:a${u}:${r}`).join(" ")); }' "$1"; }
+[ $# = 0 ] && set -- hall $(node -p "require('./layout$F.json').units.map(u => u.n).join(' ')")
 i=0; for u in "$@"; do node shots.js "$T" $(jobs $u) & i=$((i+1)); [ $((i%3)) = 0 ] && wait; done; wait
-cp "$T"/r_[aw]34_*.jpg ../img/
+cp "$T"/r_[aw]${F}_*.jpg ../img/
