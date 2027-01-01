@@ -1,6 +1,6 @@
 # a shop floor in one piece; runs inside floor34.py. Glass-fronted shops, each fitted out differently as an example, round the atrium with its escalators and glass lifts
 from shapely.geometry import box
-S = lambda *a: np.array(W2(PX(*a))); PS = lambda *a: Polygon(S(*a)).buffer(0); G = KEY == 'g'; LV = {'1': (0, 8.2), 'm': (1, 4.0), 'g': (2, 0.)}[KEY]; BASE = {'1': 8.2, 'm': 4.0, 'g': 0.}[KEY]; FH = {'1': 3.2, 'm': 4.2, 'g': 4.0}[KEY]; FB = {'1': 4.2, 'm': 4.0, 'g': 4.0}[KEY]
+S = lambda *a: np.array(W2(PX(*a))); PS = lambda *a: Polygon(S(*a)).buffer(0); G = KEY == 'g'; TWO = KEY == '2'; LOW = KEY == 'lg'; OPENP = TWO or LOW; BASE = {'2': 11.4, '1': 8.2, 'm': 4.0, 'g': 0., 'lg': -4.}[KEY]; FH = {'2': 3.5, '1': 3.2, 'm': 4.2, 'g': 4.0, 'lg': 4.0}[KEY]; FB = {'2': 3.2, '1': 4.2, 'm': 4.0, 'g': 4.0, 'lg': 3.5}[KEY]
 OUTP = Polygon(W2(D['out'])).buffer(0); SHOP = {s['n']: Polygon(W2(s['p'])).buffer(0) for s in D['shops']}; tag = lambda u: tagger.__setitem__(0, u)
 # ---------- stairs and lifts stand in the same place on every floor
 def quad(a, b): return [S(a)[0], S(b)[0]]
@@ -11,6 +11,7 @@ STAIR = dict(
   B=(flight((543, 893), (584, 893), (543, 968), (584, 968), 8)+land((543, 968), (584, 968), (584, 1008), (543, 1008))+flight((584, 968), (584, 1008), (668, 968), (668, 1008), 8)+land((668, 968), (707, 968), (707, 1008), (668, 1008))+flight((668, 968), (707, 968), (668, 893), (707, 893), 8), [(545, 893), (707, 893), (707, 1008), (545, 1008)]),
   C=(flight((1721, 153), (1762, 153), (1721, 78), (1762, 78), 8)+land((1721, 78), (1762, 78), (1762, 36), (1721, 36))+flight((1762, 78), (1762, 36), (1841, 78), (1841, 36), 8)+land((1841, 78), (1890, 78), (1890, 36), (1841, 36))+flight((1841, 78), (1890, 78), (1841, 153), (1884, 153), 8), [(1721, 153), (1884, 153), (1890, 36), (1721, 36)]))
 LIFT = [PS((712, 329), (790, 329), (790, 395), (712, 395)), PS((584, 892), (668, 892), (668, 968), (584, 968)), PS((1762, 79), (1840, 79), (1840, 157), (1762, 157))]
+if LOW: del STAIR['A']
 zones = []
 for key, (path, out) in STAIR.items():
     z = PS(*out).difference(unary_union(LIFT).buffer(.02)).difference(cols.buffer(.01)); z = max(polys(z), key=lambda p: p.area); zones.append(z); r = (FH if FH < 3.6 else 3.9)/(len(path)+1)
@@ -24,12 +25,13 @@ ZS = unary_union(zones)
 AT = box(*[*np.minimum(*S((956, 462), (1404, 693))), *np.maximum(*S((956, 462), (1404, 693)))]); ESC = [PS((1190, 475), (1404, 475), (1404, 511), (1190, 511)), PS((957, 638), (1170, 638), (1170, 676), (957, 676))]
 CAP = [(996, 499, 1), (1366, 659, -1)]; capg = []
 for x, y, s in CAP: capg.append(PS((x-21*s, y-24), (x+8*s, y-24), (x+21*s, y-17), (x+29*s, y), (x+21*s, y+17), (x+8*s, y+24), (x-21*s, y+24)))
-VOID = Polygon(W2(D['void'][0])).buffer(0).buffer(-.02).difference(unary_union(ESC+capg).buffer(.10, join_style=2)).buffer(-.15, join_style=2).buffer(.15, join_style=2); VOID = unary_union([p for p in polys(VOID) if p.area > 2]); HOLE = unary_union([VOID, *ESC, *capg]).buffer(.2, join_style=2).buffer(-.2, join_style=2)
-BATH = PS((642, 92), (768, 94), (774, 168), (604, 168)).buffer(.05).intersection(OUTP); CHUTE = PS((186, 776), (250, 818), (222, 858), (172, 822)).intersection(OUTP); skinw = .2; INN = OUTP.buffer(-skinw, join_style=2)
+VOID = (Polygon(W2(D['void'][0])).buffer(0) if D['void'] else Polygon()).buffer(-.02).difference(unary_union(ESC+capg).buffer(.10, join_style=2)).buffer(-.15, join_style=2).buffer(.15, join_style=2); VOID = unary_union([p for p in polys(VOID) if p.area > 2]); HOLE = Polygon() if LOW else unary_union([VOID, *ESC, *capg]).buffer(.2, join_style=2).buffer(-.2, join_style=2); HOLE = unary_union([Polygon(p.exterior) for p in polys(HOLE)]) if TWO else HOLE
+BATH = PS((642, 92), (753, 87), (764, 171), (710, 180), (691, 195), (617, 145)) if LOW else PS((642, 92), (768, 94), (774, 168), (604, 168)).buffer(.05).intersection(OUTP); CHUTE = PS((186, 776), (250, 818), (222, 858), (172, 822)).intersection(OUTP); skinw = .2; INN = OUTP.buffer(-skinw, join_style=2)
 allshop = unary_union([g.buffer(.02, join_style=2) for g in SHOP.values()])
 WL = [strip(S((1716, 34), (1716, 163)), .16), strip(S((1716, 203), (1716, 210 if not G else 256)), .16), strip(S((1716, 210), (1874, 210)) if not G else S((1716, 256), (1868, 256)), .14), strip(S((711, 172), (711, 250)), .14), strip(S((598, 172), (774, 172)), .14), strip(S((543, 893), (543, 1012)), .12), strip(S((709, 893), (709, 1012)), .12)]
+if OPENP: exec(open(HERE+'/halls.py').read())
 WL = unary_union(WL).intersection(OUTP)
-HALL = INN.difference(unary_union([allshop, BATH, CHUTE, WL, cols, *LIFT, HOLE])); HALL = HALL.buffer(-.12, join_style=2).buffer(.12, join_style=2); HALL = max(polys(HALL), key=lambda p: p.area); hall = HALL.difference(ZS.buffer(.004)); hall = max(polys(hall), key=lambda p: p.area)
+HALL = INN.difference(unary_union([allshop, BATH, CHUTE, WL, cols, *LIFT, HOLE, *(OFF if OPENP else [])])); HALL = HALL.buffer(-.12, join_style=2).buffer(.12, join_style=2); HALL = max(polys(HALL), key=lambda p: p.area); hall = HALL.difference(ZS.buffer(.004)); hall = max(polys(hall), key=lambda p: p.area)
 # ---------- shops: glass where a shop meets the passage, a wall everywhere else
 from shapely.ops import linemerge
 def lines(g): g = linemerge(g) if g.geom_type == 'MultiLineString' else g; return [g] if g.geom_type == 'LineString' else [q for q in getattr(g, 'geoms', []) if q.geom_type == 'LineString']
@@ -43,8 +45,8 @@ for n, g in SHOP.items():
     if not sg: print('no front', n)
 fronts = unary_union([LineString([a, b]).buffer(.07, cap_style=2) for s in FR.values() for _, a, b in s])
 walls = unary_union([*[g.exterior.buffer(.055, join_style=2) for g in SHOP.values()], WL, CHUTE, OUTP.difference(INN)]).difference(fronts).difference(cols)
-ARC = PS((700, 1016), (1606, 1016), (1606, 1080), (700, 1080)) if G else Polygon()          # the ground floor's front passage is open to the forecourt
-WIN = [S((1808, 702), (1799, 764)), S((1771, 980), (1763, 1030))]+([S((1196, 1124), (1196, 1124))] if 0 else []); WIN = WIN if not G else WIN[:1]; wing = unary_union([strip(w, .7) for w in WIN]); walls = walls.difference(wing); walls = walls.difference(ARC) if G else walls
+ARC = PS((700, 1016), (1606, 1016), (1606, 1080), (700, 1080)) if G else OPEN_.buffer(.3, join_style=2) if OPENP else Polygon()          # the ground floor's front passage is open to the forecourt
+WIN = [S((1808, 702), (1799, 764)), S((1771, 980), (1763, 1030))]+([S((1196, 1124), (1196, 1124))] if 0 else []); WIN = WIN if not G else WIN[:1]; WIN = WIN2 if OPENP else WIN; wing = unary_union([strip(w, .7) for w in WIN]); walls = walls.difference(wing); walls = walls.difference(ARC) if G or LOW else walls
 walls = unary_union([p for p in polys(walls) if p.area > .004]); body = OUTP.difference(HOLE).difference(ZS)
 prism('wall', walls, 0, H, 'cap'); prism('wall', cols.intersection(OUTP.buffer(.5)), 0, H, 'cap'); prism('white', body, -.34, -.06, False); prism('cap', CHUTE, H-.01, H, sides=False)
 for w in WIN:
@@ -52,9 +54,11 @@ for w in WIN:
     a, b = m-d*L/2, m+d*L/2; q = strip([a-d*.02, b+d*.02], .2); prism('wall', q, 0, .12); prism('wall', q, H2+.1, H, 'cap', bottom=True); prism('glasst', strip([a, b], .012), .12, H2+.1, False)
     for u in np.linspace(0, 1, 4): p = a+(b-a)*u; prism('blackm', strip([p-d*.03, p+d*.03], .09), .12, H2+.1)
 # floors and ceilings
-core = inset(hall, .30); prism('paving', hall.difference(core), -.05, 0, sides=False); prism('brass', core.difference(inset(hall, .33)), -.05, .001, sides=False); prism('tile', inset(hall, .33), -.05, 0, sides=False)
-roof = OUTP.difference(HOLE.union(AT)).difference(ZS); ceiling(dict(g=hall.difference(AT.buffer(.01)), type='hall') if 0 else dict(g=max(polys(hall.difference(AT.buffer(.01))), key=lambda p: p.area), type='hall'), 'Passage'); prism('ceil', OUTP.difference(AT).difference(ZS).difference(allshop), H, H+.03, False, bottom=True, sides=False)
-prism('ceil', AT.intersection(hall), H, H+.03, False, bottom=True, sides=False)
+if OPENP: regions()
+else:
+    core = inset(hall, .30); prism('paving', hall.difference(core), -.05, 0, sides=False); prism('brass', core.difference(inset(hall, .33)), -.05, .001, sides=False); prism('tile', inset(hall, .33), -.05, 0, sides=False)
+    roof = OUTP.difference(HOLE.union(AT)).difference(ZS); ceiling(dict(g=hall.difference(AT.buffer(.01)), type='hall') if 0 else dict(g=max(polys(hall.difference(AT.buffer(.01))), key=lambda p: p.area), type='hall'), 'Passage'); prism('ceil', OUTP.difference(AT).difference(ZS).difference(allshop), H, H+.03, False, bottom=True, sides=False)
+    prism('ceil', AT.intersection(hall), H, H+.03, False, bottom=True, sides=False)
 SHFT = [(0, 734, 767, 328, 1), (1, 610, 643, 893, 1), (2, 1785, 1818, 156, -1)]
 for i, x0_, x1_, y_, s in SHFT:
     prism('accent', LIFT[i], 0, H, 'cap'); a, b = S((x0_, y_))[0], S((x1_, y_))[0]
@@ -190,12 +194,12 @@ for idx, (n, g) in enumerate(sorted(SHOP.items())):
                 if inner.contains(f) and not any(q.intersects(f) for q in placed) and not any(LineString([p, q]).distance(f) < .06 for _, p, q in sg): at(c, -nn, lambda: dummy(r.choice(CLO), r.choice(CLO))); placed.append(f)
 # ---------- washrooms: two doors on the passage
 tag(0)
-for x in (729, 755):
-    p = S((x, 172))[0]
-    with k.push(p[0], p[1]-.071, 0, 0): k.box('walnutd', -.43, -.03, 0, .43, .01, 2.12); k.box('walnut', -.38, -.045, .01, .38, -.02, 2.07); k.box('brass', .26, -.08, .98, .30, -.045, 1.1); k.box('brass', -.09, -.05, 1.5, .09, -.045, 1.72)
+for x, y_, rz_ in ((729, 172, 0), (755, 172, 0)) if not LOW else ((700, 187.5, 38), (741, 174.5, 9)):
+    p = S((x, y_))[0]; t_ = math.radians(rz_)
+    with k.push(p[0]+.071*math.sin(t_), p[1]-.071*math.cos(t_), 0, rz_): k.box('walnutd', -.43, -.03, 0, .43, .01, 2.12); k.box('walnut', -.38, -.045, .01, .38, -.02, 2.07); k.box('brass', .26, -.08, .98, .30, -.045, 1.1); k.box('brass', -.09, -.05, 1.5, .09, -.045, 1.72)
 # ---------- rails, moving stairs, lifts
 rl = HOLE.union(AT.difference(HALL).buffer(-.3).intersection(HOLE)).buffer(.02).exterior if HOLE.geom_type == 'Polygon' else HOLE.buffer(.12, join_style=2).buffer(-.10, join_style=2); rl = rl if rl.geom_type in ('LineString', 'LinearRing') else unary_union([p.exterior for p in polys(rl)])
-gap = unary_union([PS((1398, 472), (1420, 472), (1420, 514), (1398, 514)), PS((1180, 472), (1196, 472), (1196, 514), (1180, 514)), PS((940, 634), (963, 634), (963, 680), (940, 680)), PS((1164, 634), (1180, 634), (1180, 680), (1164, 680)), *[PS((x-24*s, y-18), (x-16*s, y-18), (x-16*s, y+18), (x-24*s, y+18)) for x, y, s in CAP]])
+gap = unary_union([*([PS((1398, 472), (1420, 472), (1420, 514), (1398, 514)), PS((1164, 634), (1180, 634), (1180, 680), (1164, 680))] if not TWO else []), PS((1180, 472), (1196, 472), (1196, 514), (1180, 514)), PS((940, 634), (963, 634), (963, 680), (940, 680)), *[PS((x-24*s, y-18), (x-16*s, y-18), (x-16*s, y+18), (x-24*s, y+18)) for x, y, s in CAP]])
 railg = []
 for l in lines(LineString(rl.coords).difference(gap.union(cols.buffer(.02))) if rl.geom_type != 'MultiLineString' else rl.difference(gap.union(cols.buffer(.02)))):
     if l.length < .2 or l.intersection(HALL.buffer(.25)).length < .1: continue
@@ -212,9 +216,10 @@ def esc(x0, x1, y0, y1, z0, z1, hide):       # from x0 at z0 to x1 at z1
                 for mat, h0, h1, t in ((('white' if not hide else 'ceil2'), -.45, .12, .05),)+(((GL_, .12, .88, .006),) if not hide else ())+((M_, .88, .95, .035),):
                     vs = [(u0, v-t, q0+h0), (u1, v-t, q1+h0), (u1, v-t, q1+h1), (u0, v-t, q0+h1), (u0, v+t, q0+h0), (u1, v+t, q1+h0), (u1, v+t, q1+h1), (u0, v+t, q0+h1)]; k.add(mat, vs, [(0, 1, 2, 3), (5, 4, 7, 6), (3, 2, 6, 7), (1, 0, 4, 5), (0, 3, 7, 4), (2, 1, 5, 6)])
 _kadd = k.add; k.add = lambda mat, vs, fs, smooth=False: _kadd(mat, vs, fs, smooth)
-esc(1400, 1192, 475, 511, 0, FH, True); esc(1400, 1192, 475, 511, -FB, 0, False); esc(961, 1168, 638, 676, 0, -FB, False); esc(961, 1168, 638, 676, FH, 0, True)
+if not TWO: esc(1400, 1192, 475, 511, 0, FH, True); esc(961, 1168, 638, 676, FH, 0, True)
+if not LOW: esc(1400, 1192, 475, 511, -FB, 0, False); esc(961, 1168, 638, 676, 0, -FB, False)
 k.add = _kadd
-for g, (x, y, s) in zip(capg, CAP):
+for g, (x, y, s) in zip(capg, CAP if not LOW else []):
     low = -BASE-4.0; front_ = S((x-21*s, y-24), (x-21*s, y+24)); side_ = LineString([tuple(p) for p in S((x-21*s, y-24), (x+8*s, y-24), (x+21*s, y-17), (x+29*s, y), (x+21*s, y+17), (x+8*s, y+24), (x-21*s, y+24))])
     prism('glasst', side_.buffer(.008, cap_style=2), low, H, False)
     for p in side_.coords: k.cyl('brass', p[0], p[1], low, H, .028, seg=8)
@@ -222,7 +227,7 @@ for g, (x, y, s) in zip(capg, CAP):
     a, b = front_; m = (a+b)/2; L = math.dist(a, b); dr = -1 if s > 0 else 1
     with k.push(m[0], m[1], 0, 90): k.box('brass', -L/2, -.05, 2.2, L/2, .05, 2.5); k.box('brass', -L/2, -.05, 0, -L/2+.1, .05, 2.2); k.box('brass', L/2-.1, -.05, 0, L/2, .05, 2.2); k.box('glasst', -L/2+.1, -.012, .02, L/2-.1, .012, 2.18); k.box('steel', -.012, -.02, .02, .012, .02, 2.18); k.box('steel', -L/2+.1, -.02, 0, L/2-.1, .02, .04)
 # ---------- what is seen over the rail: the floors below down to the foot of the atrium, and above up to the open courtyard
-LEVELS = [z-BASE for z in (4.0, 0., -4.0) if z < BASE-.1]; AV = HOLE.intersection(AT.buffer(.1)); deep = AT.buffer(2.6, join_style=2)
+LEVELS = [z-BASE for z in (8.2, 4.0, 0., -4.0) if z < BASE-.1]; AV = HOLE.intersection(AT.buffer(.1)); deep = AT.buffer(2.6, join_style=2)
 for z in LEVELS:
     last = z == LEVELS[-1]; top_ = min([q for q in [0]+LEVELS if q > z]); fl = deep if last else deep.difference(HOLE); prism('tile', fl, z-.05, z, sides=False); prism('wall', deep.buffer(.1, join_style=2).difference(deep), z, top_-.34, False); prism('walnutd', deep.difference(deep.buffer(-.05, join_style=2)), z, z+2.5, False); prism('cove', deep.difference(deep.buffer(-.07, join_style=2)), z+2.5, z+2.53, bottom=True)
     prism('ceil2', deep.difference(HOLE), top_-.36, top_-.34, False, bottom=True, sides=False)
@@ -231,29 +236,30 @@ for z in LEVELS:
         for l in railg: prism('glasst', l.buffer(.007, cap_style=2, join_style=2), z, z+1.05, False); prism('brass', l.buffer(.025, cap_style=2, join_style=2), z+1.05, z+1.09)
     for p in S((930, 560), (1060, 445), (1290, 445), (1425, 580), (1240, 712), (1060, 712)):
         if deep.contains(Point(p)): spots.append((p[0], p[1], top_-.4, 60, 1))
-zb = LEVELS[-1]
+zb = LEVELS[-1] if LEVELS else 0
 for x, y in ((1040, 575), (1180, 560), (1300, 590)):
     p = S((x, y))[0]
     with k.push(p[0], p[1], zb): k.lathe('walnut', [(1.25, 0), (1.25, .42), (.78, .44), (.78, .5), (.72, .5)], 28, 0, 0); k.lathe('soil', [(.74, .46), (0, .47)], 20, 0, 0); fu.bush(k, .62, 1.0, random.Random(x), 150, size=.17)
-for z in ([FH, FH+3.5] if KEY == '1' else [FH, FH+3.2, FH+6.7] if KEY == 'm' else [FH, FH+4.2, FH+7.4, FH+10.9]):
-    prism('ceil', deep.difference(AV.union(VOID)), z-.34, z, bottom=True); [(prism('blackm_c', l.buffer(.025, cap_style=2, join_style=2), z+1.05, z+1.09, bottom=True), prism('ceil2', l.buffer(.05, cap_style=2, join_style=2), z, z+.12)) for l in railg]
+for z in ([FH] if TWO else [FH, FH+4.0, FH+8.2, FH+11.4, FH+14.9] if LOW else [FH, FH+3.5] if KEY == '1' else [FH, FH+3.2, FH+6.7] if KEY == 'm' else [FH, FH+4.2, FH+7.4, FH+10.9]):
+    prism('ceil', deep.difference(AV.union(VOID) if not LOW else AT), z-.34, z, bottom=True); [(prism('blackm_c', l.buffer(.025, cap_style=2, join_style=2), z+1.05, z+1.09, bottom=True), prism('ceil2', l.buffer(.05, cap_style=2, join_style=2), z, z+.12)) for l in (railg or [LineString(AT.exterior.coords)])]
 # ---------- greenery and places to sit
 def put(x, y, rz, fn): p = S((x, y))[0]; k.push(p[0], p[1], 0, rz); fn(); k.stack.pop()
 def bench(w=1.5): k.box('walnut', -w/2, -.42, .36, w/2, 0, .43, .01, 1); [k.box('brass', s*(w/2-.18)-.02, -.38, 0, s*(w/2-.18)+.02, -.04, .36) for s in (-1, 1)]; k.box('green', -w/2+.02, -.41, .43, w/2-.02, -.01, .50, .03, 2)
 for x, y, t in ((1060, 486, 1.5), (1150, 700, 1.4), (1240, 700, 1.4), (1728, 218 if not G else 246, 1.5), (560, 268, 1.5), (660, 408, 1.5), (1792, 755, 1.4), (1686, 205, 1.3)):
     if hall.buffer(-.2).contains(Point(S((x, y))[0])) and cols.distance(Point(S((x, y))[0])) > .25: put(x, y, 0, lambda: fu.plant(k, t, 'charcoal', kind='broad' if x % 2 else 'palm', r=.16))
+if OPENP: fitout()
 if G:       # the way in from the front road: arcade, steps, forecourt
     exec(open(HERE+'/front.py').read())
 # ---------- light from the rest of the building
-ctx = Kit(M); me = k; k = ctx; over = OUTP.difference(AV.union(AT)); prism('ceil', over, H+.38, H+.5, bottom=True); prism('plaster', over, H+.5, 18 if KEY == '1' else 30); prism('plaster', OUTP.difference(deep.union(ZS).buffer(.1)), -11, -.56); k = me
+ctx = Kit(M); me = k; k = ctx; over = OUTP.difference(AV.union(AT)).difference(OPEN_ if OPENP else Polygon()); prism('ceil', over, H+.38, H+.5, bottom=True); prism('plaster', over, H+.5, 18 if KEY in ('1', '2') else 30); LOW or prism('plaster', OUTP.difference(deep.union(ZS).buffer(.1)), -11, -.56); k = me
 Q = lambda x, y: [round(float(v), 3) for v in S((x, y))[0]]; RM = []
-for id, name, dims, c, l in STOPS if G else (('atrium', 'Atrium Gallery', 'Open to the sky', (932, 582), (1300, 570)), ('lift', 'Capsule Lift', 'Glass lifts at two corners', (905, 528), (1000, 494)), ('north', 'North Passage', "8'-0\" wide", (1440, 155), (1000, 168)), ('stair', 'Stair Hall', "19'-4\" × 24'-10\"", (1740, 190), (1815, 120)), ('east', 'East Passage', "8'-0\" wide", (1695, 240), (1697, 640)), ('south', 'South Passage', "7'-0\" wide", (1700, 1004), (1200, 1004)), ('lifts', 'South Lift Lobby', "8'-0\" wide", (690, 860), (590, 880)), ('west', 'West Passage', "8'-0\" wide", (320, 800), (520, 480)), ('liftw', 'West Lift Lobby', 'By the washrooms', (765, 215), (745, 320))):
+for id, name, dims, c, l in STOPS if G or OPENP else (('atrium', 'Atrium Gallery', 'Open to the sky', (932, 582), (1300, 570)), ('lift', 'Capsule Lift', 'Glass lifts at two corners', (905, 528), (1000, 494)), ('north', 'North Passage', "8'-0\" wide", (1440, 155), (1000, 168)), ('stair', 'Stair Hall', "19'-4\" × 24'-10\"", (1740, 190), (1815, 120)), ('east', 'East Passage', "8'-0\" wide", (1695, 240), (1697, 640)), ('south', 'South Passage', "7'-0\" wide", (1700, 1004), (1200, 1004)), ('lifts', 'South Lift Lobby', "8'-0\" wide", (690, 860), (590, 880)), ('west', 'West Passage', "8'-0\" wide", (320, 800), (520, 480)), ('liftw', 'West Lift Lobby', 'By the washrooms', (765, 215), (745, 320))):
     c, l = Q(*c), Q(*l); RM.append(dict(id=id, name=name, dims=dims, at=[c[0], -c[1]], cam=[c[0], 1.5, -c[1]], look=[l[0], 1.2, -l[1]], fov=70))
 b = OUTP.bounds; gatesu = unary_union(gates); free, x0, y0, C, nx, ny = grid(k.parts, [], None, lim=b); import cv2 as _cv
 msk = np.zeros(free.shape, np.uint8); zone_ = unary_union([hall.buffer(.01), gatesu, *[SHOP[n].buffer(-.02) for n in SHOP]]).difference(unary_union([walls.buffer(.15), HOLE.buffer(.2), ZS])).difference(fronts.buffer(.1).difference(gatesu.buffer(.02)))
 for p in polys(zone_):
     m1 = np.zeros_like(msk); R_ = [np.round((np.array(r.coords)-(x0, y0))/C*16-8).astype(np.int32) for r in (p.exterior, *p.interiors)]; _cv.fillPoly(m1, R_, 1, shift=4); msk |= m1
-free &= msk > 0; free = reachable(free, x0, y0, C, Q(925, 560))
+free &= msk > 0; free = reachable(free, x0, y0, C, Q(925, 600 if OPENP else 560))
 Y_, X_ = np.nonzero(free); import shapely as _sh; PT = np.c_[x0+(X_+.5)*C, y0+(Y_+.5)*C]; ar = {n: round(float(_sh.contains_xy(g, PT[:, 0], PT[:, 1]).sum())*C*C, 1) for n, g in SHOP.items()}; print('shops with little room to walk', {n: v for n, v in ar.items() if v < 2.5}, 'doors', len(doors))
 ih = hall.union(allshop)
 from shapely.prepared import prep; FXP = prep(unary_union(FX)); ihp = prep(ih.buffer(.03)); OUP = prep(OUTP)
@@ -261,7 +267,7 @@ def OUT_(c, n):
     if c[2] < -.4: return .45
     if .03 < c[2] < 2.34 and FXP.contains(Point(c[0]+n[0]*-.02, c[1]-n[1]*.02)): return .5          # shelves and goods
     return 1.0 if ihp.contains(Point(c[0]+n[0]*.05, c[1]+n[1]*.05)) else .3 if not OUP.contains(Point(c[0]+n[0]*.3, c[1]+n[1]*.3)) else .6
-bb = OUTP.bounds; meta = dict(id='w'+KEY, title='Shops and passages', area=0, W=bb[2], D=bb[3], H=H, bal=0, rooms=RM, pos=[0, 0], rot=0, shops=1, doors=sorted(doors, key=lambda d: d['n']))
+bb = OUTP.bounds; meta = dict(id='w'+KEY, title={'2': 'Food court and leisure', 'lg': 'Halls and atrium'}.get(KEY, 'Shops and passages'), area=0, W=bb[2], D=bb[3], H=H, bal=0, rooms=RM, pos=[0, 0], rot=0, shops=0 if OPENP else 1, doors=sorted(doors, key=lambda d: d['n']))
 finish('w'+KEY, meta, free, x0, y0, C)
 if '--dry' in sys.argv:          # a plan to check by eye
     z_ = 30; x1_, y1_ = b[2], b[3]; im = np.full((int((b[3]-b[1])*z_)+60, int((b[2]-b[0])*z_)+60, 3), 255, np.uint8); px_ = lambda q: np.round(np.c_[(np.array(q)[:, 0]-b[0])*z_+30, (b[3]-np.array(q)[:, 1])*z_+30]).astype(np.int32)

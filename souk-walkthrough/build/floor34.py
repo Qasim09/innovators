@@ -171,6 +171,7 @@ def balcony(u):
         cu = g.centroid; spots.append((cu.x, cu.y, H-.2, 12, 0))
     return out
 # ---------- rooms: floors, ceilings with a lit edge, spots
+if KEY in ('2', 'lg', 'b1', 'b2', 'r'): M.update(sky1=('#7fa7ad',0), sun1=('#d9a441',0), grass=('#5b7038',0), pool=('#3d8f98',0), wood_c=('#b0906e',0), car1=('#16181b',0), car2=('#c9c9c6',0), car3=('#5b1f1d',0), carg=('#0b0e11',0), line=('#e6e2d6',0), road=('#4a4a4c',0))
 if NOTE.get('terr'): M.update(grass=('#5b7038',0), pool=('#3d8f98',0), wood_c=('#b0906e',0)); exec(open(HERE+'/terrace.py').read())
 def inset(g, d): return g.buffer(-d, join_style=2)
 def ceiling(r, name):
