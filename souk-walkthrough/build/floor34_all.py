@@ -1,5 +1,8 @@
 # the whole storey; runs inside floor34.py. Every face of an apartment carries its number, so the viewer can swap in the detailed one
 S = lambda *a: np.array(W2(PX(*a))); HALL = rooms[D['hall']]['g']; YARD = rooms[D['yard']]['g']; tag = lambda u: tagger.__setitem__(0, u)
+EVENT = TERRS = None
+if NOTE.get('event'): exec(open(HERE+'/event.py').read()); EVENT = Polygon(S((601.5, 170), (670, 70), (1148, 8), (1716, 8), (1716, 400), (1396, 400), (1396, 391), (790, 391), (790, 257), (718, 257), (718, 170))).buffer(0); TERRS = {n: terr_shape(n)[:2] for n in NOTE['terr']}
+inside = lambda g: g.difference(EVENT) if EVENT else g          # under the roof, not on the event terrace
 OP = []; seen_ = set(); vw = lambda p: np.stack([np.asarray(p)[..., 0]-5, 45.6-np.asarray(p)[..., 1]], -1)
 for u in L34.values():
     for o in u['open']: OP.append((u['n'], o)); seen_.add(tuple(np.mean(o['p'], 0)))
@@ -26,7 +29,8 @@ for key, (path, out) in STAIR.items():
 ZS = unary_union(zones); hall = HALL.difference(ZS.buffer(.004)); hall = max(polys(hall), key=lambda p: p.area)
 # ---------- shell
 slab = Polygon(shape([W2(np.array(r)) for r in json.load(open(HERE+'/slab34.json'))[:1]]).exterior); body = slab.union(walls.buffer(.02)); body = Polygon(max(polys(body), key=lambda p: p.area).exterior).difference(YARD.buffer(.02))
-prism('wall', walls.difference(cols.buffer(.001)), 0, H, 'cap'); prism('wall', cols, 0, H, 'cap'); prism('white', body, -.34, -.03, False)
+if TERRS: body = unary_union([body, EVENT.buffer(.06).difference(YARD.buffer(.02)), *[t[0].buffer(.08) for t in TERRS.values()]]); body = max(polys(body), key=lambda p: p.area)
+prism('wall', walls.difference(cols.buffer(.001)), 0, H, 'cap'); prism('wall', cols, 0, H, 'cap'); prism('white', body.difference(unary_union([t[1].buffer(.015) for t in TERRS.values()])) if TERRS else body, -.34, -.06 if TERRS else -.03, False)
 shellring = body.difference(body.buffer(-.13, join_style=2)).difference(ZS.buffer(.06)); prism('ceil2', shellring, H+.02, 3.25, bottom=True)      # closes the gap up to the storey above
 SH = [(0, 734, 767, 328, 1), (1, 610, 643, 893, 1), (2, 1785, 1818, 156, -1)]
 for i, x0_, x1_, y_, s in SH:
@@ -46,8 +50,8 @@ for i, r in rooms.items():
             for fy in (-.27, .27):
                 p = m+(b[1]-b[0])*fx+(b[2]-b[1])*fy
                 if g.contains(Point(p)): lamp(p[0], p[1], H-.004, 34)
-tag(0); core = inset(hall, .38); prism('paving', hall.difference(core), -.05, 0, sides=False); prism('brass', core.difference(inset(hall, .41)), -.05, .001, sides=False); prism('tile', inset(hall, .41), -.05, 0, sides=False)
-ceiling(dict(g=hall, type='hall'), 'Passage'); prism('ceil', Polygon(body.exterior).difference(YARD).difference(ZS), H, H+.03, False, bottom=True, sides=False)
+tag(0); core = inset(inside(hall), .38); prism('paving', inside(hall).difference(core), -.05, 0, sides=False); prism('brass', core.difference(inset(inside(hall), .41)), -.05, .001, sides=False); prism('tile', inset(inside(hall), .41), -.05, 0, sides=False)
+[ceiling(dict(g=p, type='hall'), 'Passage') for p in polys(inside(hall)) if p.area > 1]; prism('ceil', inside(Polygon(body.exterior).difference(YARD).difference(ZS)), H, H+.03, False, bottom=True, sides=False)
 near = unary_union([strip([turn(p) for p in o['p']], o['t']+.3).buffer(.05) for u, o in OP if o['k'] in ('entry', 'glaze', 'rail', 'door')]+[s.buffer(.1) for s in shafts]+[ZS.buffer(.02)]); prism('walnutd', hall.boundary.buffer(.014).intersection(hall).difference(near), 0, .11)
 doors = []
 for u, o in OP:
@@ -61,9 +65,10 @@ for u, o in OP:
         with k.push(a[0], a[1], 0, rz): k.box('brass', at_-.115, s*t, 1.43, at_+.115, s*(t+.014), 1.72); k.box('brass', L/2-.26, s*t, 2.27, L/2+.26, s*(t+.07), 2.30); k.box('cove', L/2-.24, s*(t+.01), 2.262, L/2+.24, s*(t+.055), 2.27)
         p = a+U2*at_+n*s*(t+.018); doors.append(dict(n=u, at=[round(float(m[0]), 3), round(float(-m[1]), 3)], out=[round(float(n[0]*s), 4), round(float(-n[1]*s), 4)], plate=[round(float(p[0]), 3), 1.575, round(float(-p[1]), 3)], w=round(L, 3)))
 for u in L34.values():
-    tag(u['n']); balcony(u)
+    tag(u['n']); balcony(u); terrace(u['n']) if TERRS else None
     for j, r in enumerate(u['rooms']): furnish(r, u['n'], j)
 tag(0)
+if EVENT: event()
 ring = [np.array(r.coords) for r in (hall.exterior, *hall.interiors)]; v = 0       # a picture wherever a wall runs free for a while
 busy = [Point(turn(np.mean(o['p'], 0))) for u, o in OP if o['k'] in ('entry', 'glaze', 'rail', 'door')]+[s.centroid for s in shafts]
 for r in ring:
@@ -74,22 +79,23 @@ for r in ring:
             if min(q.distance(Point(p)) for q in busy) < 1.5 or ZS.distance(Point(p)) < .8: continue
             with k.push(p[0], p[1], 1.55, math.degrees(math.atan2(n[1], n[0]))+90): fu.art(k, .8, 1.05, v % 3); v += 1
 print('pictures', v)
+STD = not EVENT
 def put(x, y, rz, fn): p = S((x, y))[0]; k.push(p[0], p[1], 0, rz); fn(); k.stack.pop()
 def bench(w=1.6): k.box('walnut', -w/2, -.42, .36, w/2, 0, .43, .01, 1); [k.box('brass', s*(w/2-.18)-.02, -.38, 0, s*(w/2-.18)+.02, -.04, .36) for s in (-1, 1)]; k.box('green', -w/2+.02, -.41, .43, w/2-.02, -.01, .50, .03, 2)
-put(697, 430, -90, bench); put(757, 788, 180, bench); put(560, 306, 145, lambda: fu.armchair(k)); put(588, 318, 165, lambda: fu.armchair(k, 'rust'))
-for x, y, t in ((722, 790, 1.5), (1862, 232, 1.7), (1596, 255, 1.6), (535, 272, 1.5)):
+put(697, 430 if STD else 560, -90, bench); put(757, 788, 180, bench); put(560, 306, 145, lambda: fu.armchair(k)); put(588, 318, 165, lambda: fu.armchair(k, 'rust'))
+for x, y, t in ((722, 790, 1.5), (1862, 232, 1.7), (1596, 255, 1.6), (535, 272, 1.5)) if STD else ((722, 790, 1.5), (1862, 232, 1.7), (1415, 420, 1.5), (535, 272, 1.5)):
     put(x, y, 0, lambda: fu.plant(k, t, 'charcoal', kind='broad' if x % 2 else 'palm', r=.17))
 ctx = Kit(M); me = k; k = ctx; allbal = unary_union([LineString([tuple(q) for q in turn(np.array(l))]).buffer(BD, join_style=2) for u in L34.values() for l in u['bal']]); over = body.union(allbal)
-prism('ceil', over, H+.52, H+.66, bottom=True); prism('ceil', over.difference(body), H+.36, H+.52, bottom=True); prism('plaster', body, H+.66, 18); prism('plaster', body.difference(ZS.buffer(.1)), -11, -.56); prism('floor', YARD, -11.1, -11, sides=False); k = me
+prism('ceil', over, H+.52, H+.66, bottom=True); prism('ceil', over.difference(body), H+.36, H+.52, bottom=True); prism('plaster', body, H+.66, 18 if STD else H+1.9); prism('plaster', body.difference(ZS.buffer(.1)), -11, -.56); prism('floor', YARD, -11.1, -11, sides=False); k = me
 Q = lambda x, y: [round(float(v), 3) for v in S((x, y))[0]]
 RM = []
-for id, name, dims, c, l in (('liftw', 'West Lift Lobby', "8'-0\" wide", (757, 222), (749, 332)), ('court', 'Courtyard Gallery', "Open courtyard, 81' × 44'", (672, 436), (860, 452)), ('north', 'North Passage', "8'-0\" wide", (770, 208), (1250, 216)), ('stair', 'Stair Hall', "19'-4\" × 24'-10\"", (1722, 232), (1815, 130)), ('east', 'East Passage', "8'-0\" wide", (1630, 262), (1618, 640)), ('south', 'South Passage', "8'-0\" wide", (1560, 950), (1000, 938)), ('lifts', 'South Lift Lobby', "8'-0\" wide", (735, 850), (612, 905)), ('west', 'West Passage', "8'-0\" wide", (345, 858), (560, 560))):
+for id, name, dims, c, l in (('event', 'Event Terrace', 'Canopied terrace, 5,517 sq ft', (815, 300), (1180, 165)), ('event2', 'Event Terrace, Stage', 'Canopied terrace, 5,517 sq ft', (1440, 290), (1625, 190)), ('court', 'Courtyard Gallery', "Open courtyard, 81' × 44'", (672, 436), (860, 452)), ('reception', 'Reception', 'By the east glazing', (1640, 425), (1800, 345)), ('stair', 'Stair Hall', "19'-4\" × 24'-10\"", (1735, 290), (1815, 130)), ('liftw', 'West Lift Lobby', 'By the event terrace', (690, 300), (755, 325)), ('east', 'East Passage', "8'-0\" wide", (1434, 440), (1430, 790)), ('south', 'South Passage', "8'-0\" wide", (1400, 798), (700, 798)), ('lifts', 'South Lift Lobby', "8'-0\" wide", (690, 830), (612, 905)), ('west', 'West Passage', "8'-0\" wide", (684, 770), (684, 430))) if EVENT else (('liftw', 'West Lift Lobby', "8'-0\" wide", (757, 222), (749, 332)), ('court', 'Courtyard Gallery', "Open courtyard, 81' × 44'", (672, 436), (860, 452)), ('north', 'North Passage', "8'-0\" wide", (770, 208), (1250, 216)), ('stair', 'Stair Hall', "19'-4\" × 24'-10\"", (1722, 232), (1815, 130)), ('east', 'East Passage', "8'-0\" wide", (1630, 262), (1618, 640)), ('south', 'South Passage', "8'-0\" wide", (1560, 950), (1000, 938)), ('lifts', 'South Lift Lobby', "8'-0\" wide", (735, 850), (612, 905)), ('west', 'West Passage', "8'-0\" wide", (345, 858), (560, 560))):
     c, l = Q(*c), Q(*l); RM.append(dict(id=id, name=name, dims=dims, at=[c[0], -c[1]], cam=[c[0], 1.5, -c[1]], look=[l[0], 1.15 if id == 'court' else 1.32, -l[1]], fov=68))
 b = HALL.bounds; free, x0, y0, C, nx, ny = grid(k.parts, [], None, lim=b); import cv2 as _cv
 msk = np.zeros(free.shape, np.uint8)
 for p in polys(hall.buffer(-.16)):
     _cv.fillPoly(msk, [np.round((np.array(r.coords)-(x0, y0))/C*16-8).astype(np.int32) for r in (p.exterior, *p.interiors)], 1, shift=4)
-free &= msk > 0; free = reachable(free, x0, y0, C, Q(1100, 212))
+free &= msk > 0; free = reachable(free, x0, y0, C, Q(1100, 212) if STD else Q(684, 600))
 def OUT_(c, n):
     if c[2] < -.4: return .4
     if HALL.buffer(.03).contains(Point(c[0]+n[0]*.05, c[1]+n[1]*.05)): return 1.9       # visitors walk here; the rest is seen from above

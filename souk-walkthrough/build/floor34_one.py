@@ -15,7 +15,7 @@ ctx = Kit(M); me = k
 k = ctx; fj = json.load(open(OUT+'/build/slab34.json')); slab = shape([W2(np.array(r)) for r in fj]); allbal = unary_union([LineString([tuple(q) for q in turn(np.array(l))]).buffer(BD, join_style=2) for u in L34.values() for l in u['bal']]); body = slab.union(walls.buffer(.02))
 yard = rooms[D['yard']]['g']; body = Polygon(max(polys(body), key=lambda p: p.area).exterior).difference(yard.buffer(.02)); over = body.union(allbal)
 if TERR: allT = unary_union([terr_shape(n)[0].buffer(.1) for n in NOTE['terr']]); body = body.union(allT); over = over.union(allT)
-prism('ceil', over.difference(zone.union(TERR[0]).buffer(.07) if TERR else zone.buffer(.01)), H+.36, H+.50, bottom=True); prism('ceil', over, H+.52, H+.66, bottom=True); prism('plaster', body, H+.66, 18, bottom=False); prism('floor', over, -.55, -.35); prism('plaster', body, -11, -.56)
+prism('ceil', over.difference(zone.union(TERR[0]).buffer(.07) if TERR else zone.buffer(.01)), H+.36, H+.50, bottom=True); prism('ceil', over, H+.52, H+.66, bottom=True); prism('plaster', body, H+.66, H+1.9 if TERR else 18, bottom=False); prism('floor', over, -.55, -.35); prism('plaster', body, -11, -.56)
 prism('plaster', walls.difference(unary_union([zone.buffer(.02), TERR[0].buffer(.4)]) if TERR else zone.buffer(.02)), 0, H+.36, False); prism('floor', rooms[D['hall']]['g'], -.3, -.01, sides=False); prism('floor', yard, -11.1, -11, sides=False)
 k = me
 T_ = lambda p: [round(float(v), 3) for v in turn(np.array(p))]
