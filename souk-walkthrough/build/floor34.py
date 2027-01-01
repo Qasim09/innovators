@@ -48,7 +48,7 @@ if KEY != '34':          # mirrors stand 3 cm clear of the tiles
     for u_ in L34.values():
         for r_ in u_['rooms']:
             for i_ in r_['items']:
-                if i_['t'] == 'vanity': g_, p_ = rooms[r_['cell']]['g'], Point(i_['x'], i_['y']); s_ = .03-g_.exterior.distance(p_)*(1 if g_.contains(p_) else -1); a_ = math.radians(i_['rz']); i_['x'] += max(0, s_)*math.sin(a_); i_['y'] -= max(0, s_)*math.cos(a_)
+                if i_['t'] == 'vanity': g_, p_ = rooms[r_['cell']]['g'], Point(turn([i_['x'], i_['y']])); s_ = .03-g_.exterior.distance(p_)*(1 if g_.contains(p_) else -1); a_ = math.radians(i_['rz']); i_['x'] += max(0, s_)*math.sin(a_); i_['y'] -= max(0, s_)*math.cos(a_)
 MY = [r for r in D['rooms'] if r['unit'] == N] if not ALL else []
 if KEY != '34' and not ALL and len(ARG) < 2: SIZE = 2048 if NOTE.get('terr') else int(np.clip(round(1536*math.sqrt(sum(rooms[r['id']]['g'].area for r in MY)/50)/64)*64, 960, 1536))          # smaller homes need a smaller light picture
 if not ALL:
@@ -342,6 +342,13 @@ def finish(name, meta, free, x0, y0, C):
     if not ALL:
         hide = tall(k.parts)
         for r in meta['rooms']: frame_room(r, cx, hide)
+    if '--plan' in sys.argv:          # what stands where, seen from above
+        import cv2; z_ = 110; im = np.full((int(ny*C*z_), int(nx*C*z_), 3), 255, np.uint8); im[cv2.resize(free[::-1].astype(np.uint8), (im.shape[1], im.shape[0]), interpolation=0) > 0] = (190, 235, 190)
+        for mat, v, faces, _ in k.parts:
+            for f in faces:
+                p = v[list(f)]
+                if p[:, 2].max() > .1 and p[:, 2].min() < 1.75 and not mat.startswith('leaf'): cv2.polylines(im, [np.round(np.c_[(p[:, 0]-x0)*z_, im.shape[0]-(p[:, 1]-y0)*z_]).astype(np.int32)], True, (40, 40, 40) if mat != 'walnut' else (0, 90, 200), 1)
+        cv2.imwrite(f'{WORK}/plan_{name}.png', im)
     if '--dry' in sys.argv: json.dump(meta, open(f'{WORK}/dry_{name}.json', 'w')); return
     if '--meta' in sys.argv: q = f'{WORK}/{name}.pkl'; d = pickle.load(open(q, 'rb')); d['meta'].update(meta); pickle.dump(d, open(q, 'wb')); return
     sc = bpy.context.scene; LE = ('leaf', 'leafstem'); parts, tags = k.parts, TAG; assert len(parts) == len(tags)

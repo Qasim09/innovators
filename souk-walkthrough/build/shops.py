@@ -69,37 +69,38 @@ def rack(w, r):
         m = r.choice(CLO)
         for _ in range(r.randint(3, 6)):
             if x > w/2-.12: break
-            k.box(m, x, -.44, 1.62-r.uniform(.62, .95), x+.045, -.06, 1.60); x += .075
+            gb(m, x, -.44, 1.62-r.uniform(.62, .95), x+.045, -.06, 1.60); x += .075
         x += .06
-    for x in np.arange(-w/2+.2, w/2-.15, .36): k.box(r.choice(CLO), x-.12, -.34, 2.06, x+.12, -.08, 2.06+r.uniform(.08, .2))
+    for x in np.arange(-w/2+.2, w/2-.15, .36): gb(r.choice(CLO), x-.12, -.34, 2.06, x+.12, -.08, 2.06+r.uniform(.08, .2))
 def shelves(w, r, fn, back='panel', n=5):
     k.box(back, -w/2, -.03, 0, w/2, 0, 2.3); k.box('walnutd', -w/2, -.36, 0, w/2, 0, .22)
     for s in (-1, 1): k.box('walnut', s*w/2-.015, -.36, 0, s*w/2+.015, 0, 2.3)
     for i in range(n):
         z = .22+(i)*(2.0/n); k.box('walnut', -w/2, -.34, z, w/2, 0, z+.025) if i else None; k.box('cove', -w/2+.02, -.035, z+2.0/n-.03, w/2-.02, -.028, z+2.0/n-.01); fn(w, z+.025, r)
     k.box('walnut', -w/2, -.36, 2.22, w/2, 0, 2.3)
+def gb(m, x0, y0, z0, x1, y1, z1): k.add(m, [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1), (x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], [(0, 1, 5, 4)][:0]+[(0, 1, 2, 3), (1, 5, 6, 2), (4, 0, 3, 7), (3, 2, 6, 7)])          # goods: no back, no underside
 def g_shoes(w, z, r):
     for x in np.arange(-w/2+.16, w/2-.12, .30):
         m = r.choice(CLO)
-        for s in (-.05, .05): k.box(m, x+s-.038, -.28, z, x+s+.038, -.05, z+.055); k.box(m, x+s-.036, -.13, z+.05, x+s+.036, -.05, z+.11)
+        for s in (-.05, .05): gb(m, x+s-.038, -.28, z, x+s+.038, -.05, z+.055); gb(m, x+s-.036, -.13, z+.05, x+s+.036, -.05, z+.11)
 def g_bags(w, z, r):
-    for x in np.arange(-w/2+.2, w/2-.15, .38): h = r.uniform(.16, .24); k.box(r.choice(CLO), x-.13, -.24, z, x+.13, -.10, z+h); k.box('brass', x-.07, -.175, z+h, x+.07, -.165, z+h+.07)
+    for x in np.arange(-w/2+.2, w/2-.15, .38): h = r.uniform(.16, .24); gb(r.choice(CLO), x-.13, -.24, z, x+.13, -.10, z+h); gb('brass', x-.07, -.175, z+h, x+.07, -.165, z+h+.07)
 def g_books(w, z, r):
     x = -w/2+.05
-    while x < w/2-.08: t = r.uniform(.05, .16); k.box(r.choice(CLO), x, -.24, z, x+t, -.05, z+r.uniform(.2, .29)); x += t+.008
+    while x < w/2-.08: t = r.uniform(.05, .16); gb(r.choice(CLO), x, -.24, z, x+t, -.05, z+r.uniform(.2, .29)); x += t+.008
 def g_pots(w, z, r):
-    for x in np.arange(-w/2+.15, w/2-.1, .26): k.cyl(r.choice(['ceramic', 'rust', 'sand', 'charcoal', 'brass', 'green']), x, -.17, z, z+r.uniform(.1, .26), r.uniform(.045, .085), r.uniform(.03, .08), seg=10)
+    for x in np.arange(-w/2+.15, w/2-.1, .26): k.cyl(r.choice(['ceramic', 'rust', 'sand', 'charcoal', 'brass', 'green']), x, -.17, z, z+r.uniform(.1, .26), r.uniform(.045, .085), r.uniform(.03, .08), seg=7)
 def g_bottle(w, z, r):
     m = r.choice(CLO)
-    for x in np.arange(-w/2+.1, w/2-.07, .13): k.box(m if r.random() < .6 else r.choice(['brass', 'linen', 'rust']), x-.032, -.17, z, x+.032, -.10, z+r.uniform(.1, .21))
+    for x in np.arange(-w/2+.1, w/2-.07, .13): gb(m if r.random() < .6 else r.choice(['brass', 'linen', 'rust']), x-.032, -.17, z, x+.032, -.10, z+r.uniform(.1, .21))
 def g_tech(w, z, r):
-    for x in np.arange(-w/2+.22, w/2-.15, .4): k.box('tv', x-.15, -.12, z, x+.15, -.10, z+.2) if r.random() < .6 else k.box('white', x-.1, -.22, z, x+.1, -.06, z+.16)
+    for x in np.arange(-w/2+.22, w/2-.15, .4): gb('tv', x-.15, -.12, z, x+.15, -.10, z+.2) if r.random() < .6 else gb('white', x-.1, -.22, z, x+.1, -.06, z+.16)
 def jewel(w, r, back=False):
     k.box('walnutd', -w/2, -.5, 0, w/2, 0, .72); k.box('linen', -w/2+.03, -.47, .72, w/2-.03, -.03, .76); k.box('glassw', -w/2, -.5, .76, w/2, 0, 1.0); k.box('brass', -w/2-.005, -.505, 1.0, w/2+.005, .005, 1.015) if 0 else None
     for q in ((-w/2, -.5), (w/2-.015, -.5), (-w/2, -.015), (w/2-.015, -.015)): k.box('brass', q[0], q[1], .72, q[0]+.015, q[1]+.015, 1.0)
     k.box('cove', -w/2+.02, -.03, .97, w/2-.02, -.02, .985)
-    for x in np.arange(-w/2+.14, w/2-.1, .2): k.cyl('charcoal', x, -.25, .76, .80, .05, seg=8); k.cyl('brass', x, -.25, .80, .86, .035, .012, seg=8)
-def wallcase(w, r): k.box('panel', -w/2, -.03, 0, w/2, 0, 2.5); [(k.box('walnutd', x-.34, -.10, 1.15, x+.34, -.03, 1.95), k.box('linen', x-.31, -.105, 1.18, x+.31, -.09, 1.92), k.box('cove', x-.31, -.12, 1.92, x+.31, -.10, 1.935), [k.cyl('brass', x+dx, -.125, 1.32+dz, 1.36+dz, .05, seg=8) for dx in (-.18, 0, .18) for dz in (0, .3)]) for x in np.linspace(-w/2+.45, w/2-.45, max(1, int((w-.2)/.85)))]
+    for x in np.arange(-w/2+.14, w/2-.1, .2): gb('charcoal', x-.045, -.29, .76, x+.045, -.21, .80); gb('brass', x-.02, -.27, .80, x+.02, -.23, .85)
+def wallcase(w, r): k.box('panel', -w/2, -.03, 0, w/2, 0, 2.5); [(k.box('walnutd', x-.34, -.10, 1.15, x+.34, -.03, 1.95), k.box('linen', x-.31, -.105, 1.18, x+.31, -.09, 1.92), k.box('cove', x-.31, -.12, 1.92, x+.31, -.10, 1.935), [gb('brass', x+dx-.045, -.135, 1.30+dz, x+dx+.045, -.11, 1.38+dz) for dx in (-.18, 0, .18) for dz in (0, .3)]) for x in np.linspace(-w/2+.45, w/2-.45, max(1, int((w-.2)/.85)))]
 def table(w, d, r, kind):
     k.box('walnut', -w/2, -d/2, .72, w/2, d/2, .76); [k.box('blackm', sx*(w/2-.03)-.02, sy*(d/2-.03)-.02, 0, sx*(w/2-.03)+.02, sy*(d/2-.03)+.02, .72) for sx in (-1, 1) for sy in (-1, 1)]; k.box('walnut', -w/2+.04, -d/2+.04, .22, w/2-.04, d/2-.04, .25)
     for x in np.arange(-w/2+.17, w/2-.12, .32):
@@ -110,6 +111,7 @@ def dummy(m, m2): k.cyl('blackm', 0, 0, 0, .02, .16, seg=12); k.cyl('blackm', 0,
 def till(w=1.2): k.box('walnutd', -w/2, -.28, 0, w/2, .28, 1.0); k.box('marble', -w/2-.03, -.31, 1.0, w/2+.03, .31, 1.04); k.box('tv', -.17, -.03, 1.1, .17, -.015, 1.32); k.box('blackm', -.02, -.03, 1.04, .02, .0, 1.1); k.box('cove', -w/2+.02, -.295, .08, w/2-.02, -.28, .10)
 def cafe(w): k.box('walnut', -w/2, -.3, 0, w/2, .3, 1.02); k.box('marble', -w/2-.03, -.36, 1.02, w/2+.03, .33, 1.06); k.box('steel', -w/2+.1, -.05, 1.06, -w/2+.6, .28, 1.45); k.box('glassw', .1, -.25, 1.06, w/2-.05, .2, 1.34); [k.cyl('rust' if i % 2 else 'sand', .25+i*.17, -.02, 1.07, 1.13, .06, seg=10) for i in range(int((w/2-.3)/.17))]
 def stool_(m='walnut'): k.cyl(m, 0, 0, .42, .47, .17, seg=14); [k.box('blackm', .12*math.cos(a)-.01, .12*math.sin(a)-.01, 0, .12*math.cos(a)+.01, .12*math.sin(a)+.01, .42) for a in (0, 2.1, 4.2)]
+FX = []
 KINDS = ['fashion', 'jewel', 'shoes', 'beauty', 'fashion', 'tech', 'bags', 'home', 'fashion', 'books', 'cafe', 'shoes', 'beauty', 'fashion', 'jewel', 'bags']; WALLM = dict(fashion='plaster', jewel='accent', shoes='panel', beauty='cream', tech='white', bags='plaster', home='accent', books='panel', cafe='accent')
 def at(p, t, fn):           # local -y looks along t
     with k.push(p[0], p[1], 0, math.degrees(math.atan2(t[1], t[0]))+90): fn()
@@ -159,7 +161,7 @@ for idx, (n, g) in enumerate(sorted(SHOP.items())):
         if kind == 'fashion': at(pt, m, lambda: rack(W_, r))
         elif kind == 'jewel' and not backw and W_ > 1: at(pt, m, lambda: wallcase(W_, r)); placed[-1] = Polygon([p+u*(c-W_/2), p+u*(c+W_/2), p+u*(c+W_/2)+m*.2, p+u*(c-W_/2)+m*.2])
         else: at(pt, m, lambda: shelves(W_, r, fn, 'panel' if kind != 'tech' else 'white'))
-    room_ = inner.difference(unary_union(placed)); cenr = room_.difference(keep.buffer(-.1)); dpt = max((nn @ (np.array(c)-E0) for c in co)); wd = g.area/max(dpt, 1)
+    FX += placed; room_ = inner.difference(unary_union(placed)); cenr = room_.difference(keep.buffer(-.1)); dpt = max((nn @ (np.array(c)-E0) for c in co)); wd = g.area/max(dpt, 1)
     def fits(c, w, dd, gap): f = Polygon([c-d*w/2-nn*dd/2, c+d*w/2-nn*dd/2, c+d*w/2+nn*dd/2, c-d*w/2+nn*dd/2]); return f if room_.buffer(-gap+.001).contains(f) or room_.contains(f.buffer(gap*.98, join_style=2)) else None
     def spot(w, dd, gap, want):        # nearest place to where it should go
         best = None
@@ -245,7 +247,7 @@ if G:       # the way in from the front road: arcade, steps, forecourt
 # ---------- light from the rest of the building
 ctx = Kit(M); me = k; k = ctx; over = OUTP.difference(AV.union(AT)); prism('ceil', over, H+.38, H+.5, bottom=True); prism('plaster', over, H+.5, 18 if KEY == '1' else 30); prism('plaster', OUTP.difference(deep.union(ZS).buffer(.1)), -11, -.56); k = me
 Q = lambda x, y: [round(float(v), 3) for v in S((x, y))[0]]; RM = []
-for id, name, dims, c, l in STOPS if G else (('atrium', 'Atrium Gallery', 'Open to the sky', (935, 715), (1200, 540)), ('lift', 'Capsule Lift', 'Glass lifts at two corners', (930, 440), (1010, 500)), ('north', 'North Passage', "8'-0\" wide", (1440, 155), (1000, 168)), ('stair', 'Stair Hall', "19'-4\" × 24'-10\"", (1740, 190), (1815, 120)), ('east', 'East Passage', "8'-0\" wide", (1695, 240), (1697, 640)), ('south', 'South Passage', "7'-0\" wide", (1700, 1004), (1200, 1004)), ('lifts', 'South Lift Lobby', "8'-0\" wide", (690, 860), (590, 880)), ('west', 'West Passage', "8'-0\" wide", (320, 800), (520, 480)), ('liftw', 'West Lift Lobby', 'By the washrooms', (765, 215), (745, 320))):
+for id, name, dims, c, l in STOPS if G else (('atrium', 'Atrium Gallery', 'Open to the sky', (932, 582), (1300, 570)), ('lift', 'Capsule Lift', 'Glass lifts at two corners', (905, 528), (1000, 494)), ('north', 'North Passage', "8'-0\" wide", (1440, 155), (1000, 168)), ('stair', 'Stair Hall', "19'-4\" × 24'-10\"", (1740, 190), (1815, 120)), ('east', 'East Passage', "8'-0\" wide", (1695, 240), (1697, 640)), ('south', 'South Passage', "7'-0\" wide", (1700, 1004), (1200, 1004)), ('lifts', 'South Lift Lobby', "8'-0\" wide", (690, 860), (590, 880)), ('west', 'West Passage', "8'-0\" wide", (320, 800), (520, 480)), ('liftw', 'West Lift Lobby', 'By the washrooms', (765, 215), (745, 320))):
     c, l = Q(*c), Q(*l); RM.append(dict(id=id, name=name, dims=dims, at=[c[0], -c[1]], cam=[c[0], 1.5, -c[1]], look=[l[0], 1.2, -l[1]], fov=70))
 b = OUTP.bounds; gatesu = unary_union(gates); free, x0, y0, C, nx, ny = grid(k.parts, [], None, lim=b); import cv2 as _cv
 msk = np.zeros(free.shape, np.uint8); zone_ = unary_union([hall.buffer(.01), gatesu, *[SHOP[n].buffer(-.02) for n in SHOP]]).difference(unary_union([walls.buffer(.15), HOLE.buffer(.2), ZS])).difference(fronts.buffer(.1).difference(gatesu.buffer(.02)))
@@ -254,9 +256,11 @@ for p in polys(zone_):
 free &= msk > 0; free = reachable(free, x0, y0, C, Q(925, 560))
 Y_, X_ = np.nonzero(free); import shapely as _sh; PT = np.c_[x0+(X_+.5)*C, y0+(Y_+.5)*C]; ar = {n: round(float(_sh.contains_xy(g, PT[:, 0], PT[:, 1]).sum())*C*C, 1) for n, g in SHOP.items()}; print('shops with little room to walk', {n: v for n, v in ar.items() if v < 2.5}, 'doors', len(doors))
 ih = hall.union(allshop)
+from shapely.prepared import prep; FXP = prep(unary_union(FX)); ihp = prep(ih.buffer(.03)); OUP = prep(OUTP)
 def OUT_(c, n):
     if c[2] < -.4: return .45
-    return 1.0 if ih.buffer(.03).contains(Point(c[0]+n[0]*.05, c[1]+n[1]*.05)) else .3 if not OUTP.contains(Point(c[0]+n[0]*.3, c[1]+n[1]*.3)) else .6
+    if .03 < c[2] < 2.34 and FXP.contains(Point(c[0]+n[0]*-.02, c[1]-n[1]*.02)): return .5          # shelves and goods
+    return 1.0 if ihp.contains(Point(c[0]+n[0]*.05, c[1]+n[1]*.05)) else .3 if not OUP.contains(Point(c[0]+n[0]*.3, c[1]+n[1]*.3)) else .6
 bb = OUTP.bounds; meta = dict(id='w'+KEY, title='Shops and passages', area=0, W=bb[2], D=bb[3], H=H, bal=0, rooms=RM, pos=[0, 0], rot=0, shops=1, doors=sorted(doors, key=lambda d: d['n']))
 finish('w'+KEY, meta, free, x0, y0, C)
 if '--dry' in sys.argv:          # a plan to check by eye
@@ -272,3 +276,6 @@ if '--dry' in sys.argv:          # a plan to check by eye
             if p[:, 2].min() > -.1 and .1 < p[:, 2].max() and p[:, 2].min() < 1.6: _cv.polylines(im, [px_(p[:, :2])], True, (60, 60, 60) if mat != 'glasst' else (200, 120, 0), 1)
     for d in doors: q = px_([(d['at'][0], -d['at'][1])])[0]; _cv.putText(im, str(d['n']), (int(q[0])-8, int(q[1])+4), 0, .5, (0, 0, 220), 1)
     _cv.imwrite(f'{WORK}/plan_{KEY}.png', im)
+if '--count' in sys.argv:
+    from collections import Counter
+    c_ = Counter(); [c_.update({p[0]: len(p[2])}) for p in k.parts]; print(sum(c_.values()), c_.most_common(25))

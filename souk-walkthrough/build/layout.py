@@ -151,7 +151,7 @@ def dress(s):
     if s.r['area'] < 1.6:       # a built-in cupboard
         a = s.put('wardrobe', [(w, .5) for w in (1.1, 1.0, .9, .8, .7)], .2, lambda rz, x, y, w, d: w + .5 * near((x, y), s.doors[0]['m'])); s.focus = np.array([a['x'], a['y']]) if a else np.argwhere(s.free).mean(0)[::-1] * C + s.lo; return
     a = s.put('wardrobe', [(w, .55) for w in (2.4, 2.1, 1.8, 1.6, 1.4, 1.2, 1.0, .8)], .5, lambda rz, x, y, w, d: w); s.focus = np.array([a['x'], a['y']]) if a else np.argwhere(s.free).mean(0)[::-1] * C + s.lo
-    if a: s.put('wardrobe', [(w, .55) for w in (1.5, 1.2, 1.0, .8)], .45, lambda rz, x, y, w, d: w, back=.9)
+    if a and not (FL == '8' and s.r['unit'] == 6): s.put('wardrobe', [(w, .55) for w in (1.5, 1.2, 1.0, .8)], .45, lambda rz, x, y, w, d: w, back=.9)
 class Unit:
     def __init__(s, n, D, a=None):       # a: turned for a room that stands at another angle than the first
         s.n = n; s.D = D; s.rs = [r for r in D['rooms'] if r['unit'] == n]; s.a = -s.rs[0]['a'] if a is None else a; s.L = lambda p: rot2(W2(p), -s.a); ids = {r['id'] for r in s.rs}
