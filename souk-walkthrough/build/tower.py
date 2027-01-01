@@ -1,5 +1,5 @@
-"""The Souk tower, garden, road and the surrounding city, modelled from the project renders.
-x runs along the garden front (y=0), 60 m x 33 m. Run: python tower.py [size] [samples] [--view]"""
+"""The Souk tower, garden, road and the surrounding city, on the footprint of the V7 layout sheets with the look of the project renders, on its real plot.
+x runs along the road front (y=0). Run: python tower.py [size] [samples] [--view]"""
 import sys, math, pickle, numpy as np
 from lib import *
 import furn as fu
@@ -11,7 +11,7 @@ M = dict(white=('#ebe7df',0), white2=('#d9d4ca',0), dark=('#2f2d2c',0), dark2=('
   car1=('#16181b',0), car2=('#c9c9c6',0), car3=('#5b1f1d',0), carg=('#15191c',0), head=('#fff1d2',22), tail=('#ff3a22',9), charcoal=('#34322f',0), rattan=('#a87b4e',0), ceramic=('#e9e4da',0),
   leaf=('#4f7034',0), leaf2=('#5f7a35',0), leafp=('#b06f98',0), leafstem=('#5a6236',0), bark=('#5a4636',0))
 sc = reset(WORK+'/sky.exr', 1.15, SPP); k = Kit(M); rnd = random.Random(3)
-Z0, FH, N = 11.4, 3.5, 7; ROOF = Z0+FH*N; LX, LY = 60., 33.; C = 9.
+Z0, FH, N = 11.4, 3.5, 7; ROOF = Z0+FH*N; LX, LY = 64.6, 40.8
 def panel(x0, x1, proj, seed, rows=range(N), glassy=1.35, cells=2, green=True):
     """white picture-frame bay facing -y in local space; proj = how far it stands out"""
     r = random.Random(seed); y = -proj; z0 = Z0+FH*rows[0]; z1 = Z0+FH*(rows[-1]+1); t = .34
@@ -99,64 +99,139 @@ def capsule(sign=True):
             o = bpy.data.objects.new('t', cu); sc.collection.objects.link(o); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
             k.add('sign', [(v.co.x+x, -2.47-v.co.z, z+v.co.y) for v in me.vertices], [tuple(p.vertices) for p in me.polygons]); bpy.data.objects.remove(o)
 # ---------------------------------------------------------------- body
-core = [(C+1.4, 1.4), (LX-C-1.4, 1.4), (LX-1.4, C+1.4), (LX-1.4, LY-1.4), (1.4, LY-1.4), (1.4, C+1.4)]
-k.poly('dark2', core, Z0-.3, ROOF); ring_ = [(C, 0), (LX-C, 0), (LX, C), (LX, LY), (0, LY), (0, C)]
-k.poly('white', ring_, Z0-.55, Z0-.3); k.poly('white', ring_, ROOF, ROOF+.3, 'roofl')
-# garden front
-k.box('white', 43.2, -.3, Z0-.3, LX-C, 1.5, ROOF+1.1); k.box('white', C, 0, Z0-.3, C+1.2, 1.5, ROOF+1.1)
-panel(10.2, 17.6, .35, 1); panel(23.0, 32.6, .55, 2); panel(32.6, 43.2, 1.1, 5, range(N-1)); 
-for i in range(N):      # recessed dark balcony stack
-    a = Z0+FH*i; k.box('win', 17.6, 1.35, a, 23, 1.4, a+FH); k.box('slab', 17.6, -.25, a-.2, 23, 1.4, a+.12); k.box('glassr', 17.6, -.2, a+.12, 23, -.18, a+1.05); k.box('blackm', 17.6, -.22, a+1.05, 23, -.16, a+1.09); k.box('white2', 18.2, -.1, a+.12, 22.4, .3, a+.5); hedge(18.2, 22.4, -.15, .3, a+.45, .6, rnd, 'leaf2', 24)
-    for u in range(5): k.box('blackm', 17.6+5.4*u/4-.035, 1.27, a, 17.6+5.4*u/4+.035, 1.36, a+FH)
-# terrace where the front bay steps back on the 8th floor
-zt = Z0+FH*(N-1); k.box('win', 32.6, 1.35, zt+.3, 43.2, 1.4, ROOF-.1); k.box('glassr', 32.9, -.95, zt+.3, 43, -.93, zt+1.25); hedge(33, 42.8, -.8, -.2, zt+.3, .9, rnd, 'leaf', 26)
-for u in range(9): k.box('blackm', 32.6+10.6*u/8-.04, 1.27, zt+.3, 32.6+10.6*u/8+.04, 1.36, ROOF)
-tree(35, .1, zt+.3, 2.6, rnd, 'leaf', 160, .34); tree(41, .1, zt+.3, 2.9, rnd, 'leaf2', 170, .34)
-# street side (+x), rear, far side
-def sidewall(L, seeds, dark_end=True):
-    k.box('white', 0, -.0, Z0-.3, 3.0, 1.5, ROOF+1.1); panel(3.0, 10.4, .5, seeds[0]); panel(10.4, 18.2, .15, seeds[1]); k.box('dark', 18.2, -.1, 0, L, 1.6, ROOF+1.6)
-    for i in range(N): k.box('win', 19.4, -.13, Z0+FH*i+.7, 20.1, -.1, Z0+FH*(i+1)-.6); k.box('win', 21.6, -.13, Z0+FH*i+.7, 22.3, -.1, Z0+FH*(i+1)-.6)
-with k.push(LX, C, 0, 90): sidewall(LY-C, (7, 8))
-with k.push(0, LY, 0, -90):
-    with k.push(0, 0, 0): k.box('dark', 0, -.1, 0, 5.8, 1.6, ROOF+1.6); panel(5.8, 13.2, .15, 11); panel(13.2, 21, .5, 12); k.box('white', 21, 0, Z0-.3, LY-C, 1.5, ROOF+1.1)
-with k.push(LX, LY, 0, 180):
-    x = .6
-    for j, w in enumerate((8.4, 7.4, 9.6, 8.2, 9, 7.6, 8.4)): panel(x, x+w, .15+.4*(j % 2), 20+j); x += w
-    k.box('white', 0, 0, Z0-.3, .6, 1.5, ROOF+1.1); k.box('white', x, 0, Z0-.3, LX, 1.5, ROOF+1.1)
-with k.push(LX-C/2, C/2, 0, 45): capsule(True)
-with k.push(C/2, C/2, 0, -45): capsule(False)
+# the footprint is the one on the floor plan sheets; the middle is open: an 81 x 44 ft courtyard from the 3rd floor up, and below it the 54 x 28 ft atrium down to the ground
+from geo import BODY, PLOT, ROAD, xy
+from shapely.geometry import Polygon, box as sbox
+CX0, CX1, CY0, CY1 = 20.6, 45.7, 13.6, 27.2; AX0, AX1, AY0, AY1 = 29.8, 44.4, 18.0, 26.0; ZC = Z0+FH; NE = len(BODY)
+import mapbox_earcut as earcut
+def flat(mat, P, z0, z1, top=None):      # like Kit.poly, but safe for outlines with inward corners
+    P = [tuple(map(float, p)) for p in P]; P = P if Polygon(P).exterior.is_ccw else P[::-1]; n = len(P); v = np.array(P); t = earcut.triangulate_float64(v, np.array([n], np.uint32)).reshape(-1, 3).tolist()
+    t = [q if (v[q[1]][0]-v[q[0]][0])*(v[q[2]][1]-v[q[0]][1])-(v[q[1]][1]-v[q[0]][1])*(v[q[2]][0]-v[q[0]][0]) > 0 else q[::-1] for q in t]; k.add(top or mat, [(*p, z1) for p in P], [tuple(q) for q in t])
+    if z1 > z0: k.add(mat, [(*p, z) for z in (z0, z1) for p in P], [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)])
+k.poly = flat
+def inset(d):      # move every side in by its own distance
+    d = d if isinstance(d, (list, tuple)) else [d]*NE; L = []
+    for i in range(NE): a, b = np.array(BODY[i]), np.array(BODY[(i+1) % NE]); t = (b-a)/np.linalg.norm(b-a); L.append((a+np.array([-t[1], t[0]])*d[i], t))
+    O = []
+    for i in range(NE): (p, t), (q, u) = L[i-1], L[i]; s_ = np.linalg.solve(np.c_[t, -u], q-p)[0]; O.append(tuple((p+t*s_).tolist()))
+    return O
+def side(i, P=BODY): a, b = P[i], P[(i+1) % NE]; return k.push(a[0], a[1], 0, math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))), math.dist(a, b)
+def holed(mat, P, z0, z1, hole, top=None):
+    a, b, p, q = hole; B = Polygon(P)
+    for c in (sbox(-99, -99, 199, p), sbox(-99, q, 199, 199), sbox(-99, p, a, q), sbox(b, p, 199, q)):
+        g = B.intersection(c)
+        for h in getattr(g, 'geoms', [g]):
+            if h.geom_type == 'Polygon' and h.area > .01: k.poly(mat, list(h.exterior.coords)[:-1], z0, z1, *([top] if top else []))
+CH, AH = (CX0, CX1, CY0, CY1), (AX0, AX1, AY0, AY1); grow = lambda h, d: (h[0]-d, h[1]+d, h[2]-d, h[3]+d); core = inset(1.4)
+holed('dark2', core, ZC-.3, ROOF, grow(CH, 1.4)); holed('dark2', core, Z0-.3, ZC-.3, grow(AH, 2.4)); holed('white', BODY, Z0-.55, Z0-.3, AH); holed('white', BODY, ROOF, ROOF+.3, CH, 'roofl')
+# courtyard: balconies on all four sides, a planted terrace round the glass roof of the atrium
+for (x, y, a, L, sd) in ((CX0, CY1, 0, CX1-CX0, 41), (CX1, CY0, 180, CX1-CX0, 43), (CX0, CY0, 90, CY1-CY0, 45), (CX1, CY1, -90, CY1-CY0, 47)):
+    with k.push(x, y, 0, a):
+        n = 3 if L > 20 else 1; w = L/n
+        for j in range(n): panel(j*w, (j+1)*w, 0, sd+j, range(1, N), cells=3 if n > 1 else 2)
+        k.box('white', 0, -.05, ROOF-.1, L, 1.5, ROOF+.31)
+for P in ([(CX0-1.4, CY0-1.4), (CX1+1.4, CY0-1.4), (CX1+1.4, AY0), (CX0-1.4, AY0)], [(CX0-1.4, AY1), (CX1+1.4, AY1), (CX1+1.4, CY1+1.4), (CX0-1.4, CY1+1.4)], [(CX0-1.4, AY0), (AX0, AY0), (AX0, AY1), (CX0-1.4, AY1)], [(AX1, AY0), (CX1+1.4, AY0), (CX1+1.4, AY1), (AX1, AY1)]): k.poly('white', P, ZC-.3, ZC+.02, 'roofl')
+for a, b, c, d in ((AX0-.35, AY0-.35, AX1+.35, AY0), (AX0-.35, AY1, AX1+.35, AY1+.35), (AX0-.35, AY0, AX0, AY1), (AX1, AY0, AX1+.35, AY1)): k.box('white', a, b, ZC, c, d, ZC+.55)
+for i in range(7): x = AX0+(AX1-AX0)*i/6; k.box('blackm', x-.05, AY0, ZC+.42, x+.05, AY1, ZC+.55)
+for i in range(4): y = AY0+(AY1-AY0)*i/3; k.box('blackm', AX0, y-.05, ZC+.42, AX1, y+.05, ZC+.55)
+k.box('glassr', AX0, AY0, ZC+.56, AX1, AY1, ZC+.58)
+for x, y in ((22.6, 15.2), (22.6, 24.8), (26.2, 20.5), (33, 15.2), (41.5, 15.2)): k.box('white2', x-.8, y-.8, ZC, x+.8, y+.8, ZC+.6); tree(x, y, ZC+.5, 3.8, rnd, 'leaf', 210, .36)
+for a, b, y in ((24.5, 31, 15.2), (35, 39.5, 15.2)): k.box('white2', a, y-.35, ZC, b, y+.35, ZC+.5); hedge(a+.1, b-.1, y-.25, y+.25, ZC+.45, .6, rnd, 'leaf2', 24)
+# atrium: galleries of lit shopfronts stepping down to a marble floor
+AT = [0.05, 4.0, 8.2, Z0, ZC-.3]
+for i in range(4):
+    a, b = AT[i], AT[i+1]
+    for (x, y, rz, L) in ((AX0, AY1, 0, AX1-AX0), (AX1, AY0, 180, AX1-AX0), (AX0, AY0, 90, AY1-AY0), (AX1, AY1, -90, AY1-AY0)):
+        with k.push(x, y, 0, rz):
+            k.box('podwin', -2.3, 2.3, a, L+2.3, 2.36, b-.4); n = max(2, round((L+4.6)/2.6))
+            for j in range(n+1): X = -2.3+(L+4.6)*j/n; k.box('blackm', X-.05, 2.2, a, X+.05, 2.3, b-.4)
+            k.box('soffit', -2.3, .05, b-.42, L+2.3, 2.4, b-.38)
+            if i: k.box('white', -.1, -.1, a-.42, L+.1, .12, a+.10); k.box('cove', 0, .14, a-.43, L, .2, a-.40); k.box('glassr', 0, -.02, a+.1, L, 0, a+1.05); k.box('blackm', 0, -.04, a+1.05, L, .02, a+1.1); k.box('roofl', -2.3, .05, a-.02, L+2.3, 2.35, a+.02)
+k.box('roofl', AX0-2.4, AY0-2.4, .05, AX1+2.4, AY1+2.4, .08)
+for x, y, h in ((33.6, 22, 5.2), (40.6, 22, 5.2)): k.cyl('white2', x, y, .08, .8, 1.3, 1.5, 24); tree(x, y, .7, h, rnd, 'leaf2', 240, .42)
+for z0, x0, x1, y in ((.1, 32, 38.5, 19.0), (4.0, 42, 35.5, 23.6)):      # escalators
+    for d in (0, 1.3):
+        v = [(x0, y+d, z0), (x1, y+d, z0+4), (x1, y+d+.95, z0+4), (x0, y+d+.95, z0)]; k.add('dark2', v+[(a, b, c-.45) for a, b, c in v], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (2, 6, 7, 3)])
+# ---------------------------------------------------------------- facades
+def stack(x0, x1):      # recessed dark balcony stack
+    for i in range(N):
+        a = Z0+FH*i; k.box('win', x0, 1.35, a, x1, 1.4, a+FH); k.box('slab', x0, -.25, a-.2, x1, 1.4, a+.12); k.box('glassr', x0, -.2, a+.12, x1, -.18, a+1.05); k.box('blackm', x0, -.22, a+1.05, x1, -.16, a+1.09); k.box('white2', x0+.5, -.1, a+.12, x1-.5, .3, a+.5); hedge(x0+.5, x1-.5, -.15, .3, a+.45, .6, rnd, 'leaf2', 24)
+        for u in range(5): k.box('blackm', x0+(x1-x0)*u/4-.035, 1.27, a, x0+(x1-x0)*u/4+.035, 1.36, a+FH)
+def pier(x0, x1): k.box('white', x0, 0, Z0-.3, x1, 1.5, ROOF+1.1)
+def dark(x0, x1):
+    k.box('dark', x0, -.1, 0, x1, 1.6, ROOF+1.6); n = max(1, int((x1-x0)/2.4))
+    for i in range(N):
+        for j in range(n): x = x0+(x1-x0)*(j+.5)/n; k.box('win', x-.35, -.13, Z0+FH*i+.7, x+.35, -.1, Z0+FH*(i+1)-.6)
+def bays(items, sd):
+    x = 0
+    for j, (kind, w) in enumerate(items):
+        if kind == 'p': pier(x, x+w)
+        elif kind == 'd': dark(x, x+w)
+        elif kind == 's': stack(x, x+w)
+        else: panel(x, x+w, kind, sd+j)
+        x += w
+p, L = side(0)
+with p: bays([('p', .6), (.25, L-1.2), ('p', .6)], 60)
+p, L = side(1)
+with p: pier(0, L)
+p, L = side(2)          # the front, on the road
+with p:
+    bays([('p', 1.0), (.35, 6.9), ('s', 4.0), (.55, 7.0)], 1); panel(18.9, 25.9, 1.1, 5, range(N-1)); pier(25.9, 26.3); zt = Z0+FH*(N-1)
+    k.box('win', 18.9, 1.35, zt+.3, 25.9, 1.4, ROOF-.1); k.box('glassr', 19.2, -.95, zt+.3, 25.7, -.93, zt+1.25); hedge(19.3, 25.5, -.8, -.2, zt+.3, .9, rnd, 'leaf', 26); tree(21, .1, zt+.3, 2.6, rnd, 'leaf', 160, .34)
+    for u in range(7): k.box('blackm', 18.9+7*u/6-.04, 1.27, zt+.3, 18.9+7*u/6+.04, 1.36, ROOF)
+with k.push(20.3+32.65, 0): capsule(True)
+p, L = side(3)
+with p: bays([('p', 1.2), (.5, 7.6), (.15, 7.4), (.5, 7.8), (.15, 7.4), ('d', L-31.4)], 7)
+p, L = side(4)
+with p: bays([('d', 3.0), (.15, 8), (.55, 8), (.15, L-19.6), ('p', .6)], 20)
+p, L = side(5)
+with p: bays([('p', .6), (.45, 6.6), (.15, 6.4), ('d', L-13.6)], 30)
+p, L = side(6)
+with p: bays([('d', 5.2), (.15, 7.2), (.5, 7.4), (.15, L-20.4), ('p', .6)], 11)
+with k.push((BODY[7][0]+BODY[0][0])/2, (BODY[7][1]+BODY[0][1])/2, 0, math.degrees(math.atan2(BODY[0][1]-BODY[7][1], BODY[0][0]-BODY[7][0]))): capsule(True)
 # ---------------------------------------------------------------- podium
 def glassrun(mat, L, z0, z1, step=1.6, trans=(2.9, 5.2)):
     k.box(mat, 0, 0, z0, L, .06, z1); n = max(1, round(L/step))
     for i in range(n+1): w = .09 if i % 4 == 0 else .035; k.box('blackm', L*i/n-w, -.1, z0, L*i/n+w, .02, z1)
     for z in trans:
         if z0 < z < z1: k.box('blackm', 0, -.07, z-.04, L, .02, z+.04)
-k.poly('slab', [(C-1, 3.4), (LX-C+1, 3.4), (LX-1.2, C+1), (LX-1.2, LY-1), (1.2, LY-1), (1.2, C+1)], 0, 0.05)
-with k.push(8.2, 3.4): glassrun('podwin', LX-16.4, .1, 7.9)
-with k.push(LX-1.2, C-1, 0, 90): glassrun('podwin', 19.2, .1, 7.9)
-with k.push(1.2, LY-6, 0, -90): glassrun('podwin', 20, .1, 7.9)
-with k.push(LX, LY-1, 0, 180): glassrun('podwin', LX, .1, 7.9, 2.4)
-k.poly('soffit', [(C-1.5, -.4), (LX-C+1.5, -.4), (LX-.1, C-1), (LX-.1, LY), (.1, LY), (.1, C-1)], 7.9, 8.2)
-with k.push(C, 1.3): glassrun('podwin', LX-2*C, 8.2, Z0-.5, 1.6, (9.8,))
-with k.push(LX-.7, C, 0, 90): glassrun('podwin', LY-C, 8.2, Z0-.5, 1.6, (9.8,))
-with k.push(.7, LY, 0, -90): glassrun('podwin', LY-C, 8.2, Z0-.5, 1.6, (9.8,))
-with k.push(LX, LY-.7, 0, 180): glassrun('podwin', LX, 8.2, Z0-.5, 2.4, (9.8,))
-for i in range(8): x = 10.4+i*5.5; k.box('dark', x-.32, -.5, 0, x+.32, .2, 7.9); k.box('cove', x-.05, .22, 6.6, x+.05, .26, 7.0)
-k.box('dark2', C-.6, -1.15, 7.75, LX-C+.4, -.1, 8.55); hedge(C-.5, LX-C+.3, -1.1, -.2, 8.45, .75, rnd, 'leaf', 20, 1.15)
-with k.push(LX, C, 0, 90): k.box('dark2', .6, -1.0, 7.75, 18.2, .1, 8.55); hedge(.7, 18, -.95, 0, 8.45, .7, rnd, 'leaf', 18, 1.1)
-with k.push(0, LY, 0, -90): k.box('dark2', 5.8, -1.0, 7.75, LY-C-.6, .1, 8.55); hedge(6, LY-C-.7, -.95, 0, 8.45, .7, rnd, 'leaf', 16, 1.0)
-for i in range(16): x = 11+i*2.6; k.box('cove', x, 1.4, 7.885, x+.9, 1.5, 7.9)
+k.poly('slab', inset(.6), 0, .05)
+for d, z0, z1, tr in (([1.2, 1.2, 3.4, 1.2, 1, 1, 1.2, 1.2], .1, 7.9, (2.9, 5.2)), (.8, 8.2, Z0-.5, (9.8,))):
+    G = inset(d)
+    for i in range(NE):
+        p, L = side(i, G)
+        with p: glassrun('podwin', L, z0, z1, 1.6 if i in (0, 2, 3) else 2.4, tr)
+holed('soffit', inset([-.2, -.2, -.4, .1, .1, .1, .1, -.2]), 7.9, 8.2, AH)
+p, L = side(2)
+with p:
+    for i in range(5): x = 1.2+i*5.2; k.box('dark', x-.32, -.5, 0, x+.32, .2, 7.9); k.box('cove', x-.05, .22, 6.6, x+.05, .26, 7.0)
+    for i in range(10): x = 1+i*2.5; k.box('cove', x, 1.4, 7.885, x+.9, 1.5, 7.9)
+for i, a, b in ((0, .3, 11.8), (2, .2, 26), (3, .6, 31), (6, 5.6, 27)):
+    p, L = side(i)
+    with p: k.box('dark2', a, -1.05, 7.75, b, -.05, 8.55); hedge(a+.1, b-.1, -1.0, -.1, 8.45, .75, rnd, 'leaf', 20, 1.1)
+# main entrance, in line with the lobby on the ground floor sheet, facing the road
+ex0, ex1 = 37.7, 43.5; k.box('white', ex0-1.2, -5.2, 5.1, ex1+1.2, .6, 5.55); k.box('dark2', ex0-.9, -4.9, 5.02, ex1+.9, .3, 5.1); k.box('cove', ex0-.6, -4.6, 5.0, ex1+.6, -4.5, 5.03); k.box('cove', ex0-.6, -.4, 5.0, ex1+.6, -.3, 5.03)
+for x in (ex0-.9, ex1+.6): k.box('white', x, -4.9, 0, x+.3, -4.5, 5.1); k.box('walnut', x-.1, -.3, 0, x+.4, .6, 5.1)
+k.box('podwin', ex0, .55, .1, ex1, .6, 4.9); k.box('paving', ex0-1.4, -6.4, .05, ex1+1.4, .5, .12)
+for i in range(5): x = ex0+(ex1-ex0)*i/4; k.box('brass', x-.05, .44, .1, x+.05, .56, 4.9)
+def lettering(txt, sz, x, y, z):
+    cu = bpy.data.curves.new('t', 'FONT'); cu.body = txt; cu.size = sz; cu.extrude = .05; cu.align_x = 'CENTER'; cu.resolution_u = 3; cu.font = bpy.data.fonts.load(WORK+'/marcellus.ttf')
+    o = bpy.data.objects.new('t', cu); sc.collection.objects.link(o); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    k.add('sign', [(v.co.x+x, y-v.co.z, z+v.co.y) for v in me.vertices], [tuple(q.vertices) for q in me.polygons]); bpy.data.objects.remove(o)
+lettering('The Souk', 1.5, (ex0+ex1)/2, -5.1, 5.72)
 # ---------------------------------------------------------------- Sky Garden
 zr = ROOF+.3
 def rail(a, b): 
     L = math.dist(a, b)
     with k.push(a[0], a[1], zr, math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))): k.box('white', 0, -.12, -.3, L, .12, .35); k.box('glassr', 0, -.01, .35, L, .01, 1.15); k.box('blackm', 0, -.025, 1.15, L, .025, 1.19)
-for i in range(6): rail(ring_[i], ring_[(i+1) % 6])
-k.box('deck', 11, 2, zr, 40, 12, zr+.06); k.box('pool', 13, 1.2, zr+.02, 30, 5.4, zr+.42); k.box('white', 12.6, 5.4, zr, 30.4, 5.8, zr+.46); k.box('white', 12.6, 1.0, zr, 13, 5.8, zr+.46); k.box('white', 30, 1.0, zr, 30.4, 5.8, zr+.46)
+for i in range(NE): rail(BODY[i], BODY[(i+1) % NE])
+for a, b in (((CX0, CY0), (CX1, CY0)), ((CX1, CY0), (CX1, CY1)), ((CX1, CY1), (CX0, CY1)), ((CX0, CY1), (CX0, CY0))): rail(a, b)
+k.box('deck', 22, 1.6, zr, 45, 12.6, zr+.06); k.box('pool', 23.4, 1.8, zr+.02, 39, 6.2, zr+.42)
+for a, b, c, d in ((23, 6.2, 39.4, 6.6), (23, 1.4, 39.4, 1.8), (23, 1.4, 23.4, 6.6), (39, 1.4, 39.4, 6.6)): k.box('white', a, b, zr, c, d, zr+.46)
 for i in range(7):
-    with k.push(14.5+i*2.2, 8.2, zr+.06, 180): k.box('walnut', -.36, -1.0, .15, .36, .9, .24); k.box('linen', -.34, -.98, .24, .34, .5, .34, .03, 2); 
-    with k.push(14.5+i*2.2, 8.7, zr+.40, 0, 28): k.box('linen', -.34, 0, -.05, .34, .75, .05, .03, 2)
-k.box('grass', 18, 14.5, zr, 40, 27, zr+.12); k.box('screen', 40.6, 16.5, zr+1.0, 40.9, 25, zr+5.6); k.box('dark', 40.9, 17, zr, 41.2, 17.4, zr+5.6); k.box('dark', 40.9, 24.1, zr, 41.2, 24.5, zr+5.6)
+    with k.push(24.6+i*2.2, 9.2, zr+.06, 180): k.box('walnut', -.36, -1.0, .15, .36, .9, .24); k.box('linen', -.34, -.98, .24, .34, .5, .34, .03, 2)
+    with k.push(24.6+i*2.2, 9.7, zr+.40, 0, 28): k.box('linen', -.34, 0, -.05, .34, .75, .05, .03, 2)
+k.box('grass', 22, 28.6, zr, 43, 34, zr+.12); k.box('screen', 44.6, 28.8, zr+.9, 44.9, 33.8, zr+3.7); k.box('dark', 44.9, 29.2, zr, 45.1, 29.5, zr+3.7); k.box('dark', 44.9, 33.1, zr, 45.1, 33.4, zr+3.7)
 def pergola(x, y, w, d, h=2.9, cur=False):
     with k.push(x, y, zr):
         for a in (0, w):
@@ -164,14 +239,14 @@ def pergola(x, y, w, d, h=2.9, cur=False):
         k.box('dark', -.3, -.12, h, w+.3, .12, h+.2); k.box('dark', -.3, d-.12, h, w+.3, d+.12, h+.2); n = int(w/.42)
         for i in range(n+1): k.box('walnut', w*i/n-.05, -.35, h+.2, w*i/n+.05, d+.35, h+.36)
         k.box('linen', .3, d-1.0, .1, w-.3, d-.25, .5, .06, 2); k.box('linen', .3, d-.4, .4, w-.3, d-.15, .95, .06, 2); k.box('walnut', w/2-.5, d-2.1, .1, w/2+.5, d-1.5, .45); k.box('cove', .1, .1, h-.03, w-.1, .14, h)
-for i in range(4): pergola(20.5+i*5.2, 28.2, 4, 3.4)
-pergola(33, 6.4, 6, 4.2)
-k.box('white', 44, 11, zr, 55, 23, zr+3.6); k.box('podwin', 43.93, 11.5, zr+.1, 44, 22.5, zr+3.2); k.box('podwin', 44.5, 10.93, zr+.1, 54.5, 11, zr+3.2); k.box('white', 42.6, 9.4, zr+3.6, 55.6, 23.6, zr+3.95); k.box('dark2', 6, 14, zr, 15, 26, zr+3.4); k.box('white', 5.4, 13.4, zr+3.4, 15.6, 26.6, zr+3.7)
-for i in range(8): k.box('blackm', 44.5+10*i/7-.04, 10.88, zr+.1, 44.5+10*i/7+.04, 10.95, zr+3.3); k.box('blackm', 43.88, 11.5+11*i/7-.04, zr+.1, 43.95, 11.5+11*i/7+.04, zr+3.3)
-for x, y, h in ((10.5, 5, 4.2), (32, 3, 4.6), (41.5, 3.6, 4.4), (45, 5, 5.0), (49, 4, 4.4), (56.5, 14, 4.6), (56.8, 20, 4.2), (17, 13.3, 3.6), (3.2, 13, 4.2), (3.4, 20, 4.4), (42, 28, 4.8), (49, 27, 4.6), (55, 28, 4.4), (8, 29.5, 4.4), (15, 30, 4)):
+for i in range(4): pergola(22+i*5.2, 35.2, 4, 3.2)
+pergola(40.2, 7.6, 4.4, 4)
+k.box('white', 49, 15, zr, 58.5, 28, zr+3.6); k.box('podwin', 48.93, 15.5, zr+.1, 49, 27.5, zr+3.2); k.box('podwin', 49.5, 14.93, zr+.1, 58, 15, zr+3.2); k.box('white', 47.6, 13.6, zr+3.6, 59.2, 28.6, zr+3.95); k.box('dark2', 12, 17, zr, 18.2, 29, zr+3.4); k.box('white', 11.4, 16.4, zr+3.4, 18.8, 29.6, zr+3.7)
+for i in range(8): k.box('blackm', 49.5+8.5*i/7-.04, 14.88, zr+.1, 49.5+8.5*i/7+.04, 14.95, zr+3.3); k.box('blackm', 48.88, 15.5+12*i/7-.04, zr+.1, 48.95, 15.5+12*i/7+.04, zr+3.3)
+for x, y, h in ((13, 8.5, 4.2), (17.5, 9.5, 4.4), (42.5, 3.6, 4.4), (46, 10, 4.6), (57.5, 9, 4.8), (61, 20, 4.4), (61.5, 27, 4.2), (47.5, 31, 4.8), (53, 36, 4.6), (59, 33, 4.4), (20, 32, 4.4), (17.8, 34, 4), (9.3, 18.5, 4)):
     k.cyl('white2', x, y, zr, zr+.75, 1.0, 1.15, 20); k.cyl('soil', x, y, zr+.7, zr+.76, 1.0, seg=16); tree(x, y, zr+.7, h, rnd, rnd.choice(['leaf', 'leaf2']), 260, .42)
-hedge(33, 50, .5, 1.1, zr+.3, .7, rnd, 'leaf2', 18); k.box('white2', 33, .4, zr, 50, 1.2, zr+.4)
-# ---------------------------------------------------------------- site
+hedge(40.2, 45, .5, 1.1, zr+.3, .7, rnd, 'leaf2', 18); k.box('white2', 40, .4, zr, 45.2, 1.2, zr+.4)
+# ---------------------------------------------------------------- the plot and its stretch of road
 def curve(pts, w, z, mat, n=60):
     P = []
     for i in range(n+1):
@@ -181,46 +256,12 @@ def curve(pts, w, z, mat, n=60):
     for i, p in enumerate(P):
         a, b = P[max(0, i-1)], P[min(n, i+1)]; d = math.hypot(b[0]-a[0], b[1]-a[1]); nx, ny = -(b[1]-a[1])/d, (b[0]-a[0])/d; L.append((p[0]+nx*w/2, p[1]+ny*w/2, z)); Q.append((p[0]-nx*w/2, p[1]-ny*w/2, z))
     k.add(mat, L+Q, [(n+1+i, n+2+i, i+1, i) for i in range(n)])
-def blob(cx, cy, rx, ry, z, mat, seed, n=48, zlo=None):
-    r = random.Random(seed); ph = [r.uniform(0, 6.28) for _ in range(3)]; P = [(cx+rx*(1+.13*math.sin(2*a+ph[0])+.08*math.sin(3*a+ph[1]))*math.cos(a), cy+ry*(1+.13*math.sin(2*a+ph[0])+.08*math.sin(3*a+ph[2]))*math.sin(a)) for a in [6.28318*i/n for i in range(n)]]
-    k.poly(mat, P, z if zlo is None else zlo, z); return P
-k.box('grass', -75, -62, -.4, 74, 60, 0)
-k.poly('paving', [(-6, -7.5), (62, -7.5), (69, -1), (69, 40), (-9, 40), (-9, -4)], 0, .05); k.poly('brick', [(-6, -11.5), (60, -11.5), (71.5, -1), (69, -1), (62, -7.5), (-6, -7.5)], 0, .06)
-RX = 78.5
-k.box('road', -75, -48, 0, 74, -37.5, .03); k.box('road', 74, -62, 0, 85, 60, .03)
-for y in (-37.2, -48.3): k.box('kerb', -75, y-.15, 0, 74, y+.15, .18)
-k.box('kerb', 73.7, -37.2, 0, 74, 60, .18)
-for i in range(24): k.box('line', -72+i*6.1, -42.85, .03, -69+i*6.1, -42.7, .036); 
-for i in range(15): k.box('line', 79.4, -34+i*6.3, .03, 79.55, -31+i*6.3, .036)
-for y in (-38.0, -47.5): k.box('line', -75, y-.06, .03, 74, y+.06, .036)
-k.box('paving', -75, -37, 0, 73.7, -33.6, .10)
-for w, pts in ((2.6, [(-8, -9), (2, -18), (14, -26), (30, -28), (46, -24), (60, -16), (70, -8)]), (2.0, [(24, -11), (27, -18), (22, -24), (20, -34)]), (2.0, [(46, -11), (44, -18), (49, -25), (52, -34)])): curve(pts, w, .07, 'paving')
-ponds = [(34, -18.6, 8.6, 4.4, 4), (8, -15.6, 5.2, 2.5, 6), (60, -25, 5.4, 3.2, 8)]
-for cx, cy, a, b, s in ponds:
-    blob(cx, cy, a*1.1, b*1.14, .10, 'rock', s, zlo=0); P = blob(cx, cy, a, b, .13, 'water', s, zlo=.05); r = random.Random(s)
-    for i in range(30):
-        p = P[int(i*48/30)]; q = r.uniform(.25, .75)
-        with k.push(p[0]+r.uniform(-.2, .4), p[1]+r.uniform(-.3, .3), .1, r.uniform(0, 90)): k.ell('rock', 0, 0, .05, q, q*.75, q*.55, 10, .7)
-        if r.random() < .8: 
-            with k.push(cx+(p[0]-cx)*1.2, cy+(p[1]-cy)*1.25, 0): fu.bush(k, r.uniform(.5, .95), .05, r, 42, r.choice(['leaf', 'leaf2', 'leafp', 'leaf']), size=.27)
-for i in range(3): k.box('rock', 25.2+i*.5, -16.8+i*.9, .1, 27+i*.5, -15.2+i*.8, .5+.42*i, .2, 2)
-r = random.Random(21)
-for x0, x1, y0, y1, n, q in ((-6, 64, -12.8, -12.0, 60, .7), (-70, 72, -33.0, -32.2, 95, .75), (70, 72.6, 2, 55, 40, .8), (-74, 73, -52, -49.6, 60, .9)):
-    for i in range(n):
-        x, y = r.uniform(x0, x1), r.uniform(y0, y1)
-        if y > -14 and (23 < x < 27 or 45 < x < 48) or (y > -35 and y < -30 and (18.6 < x < 21.6 or 50.4 < x < 53.8)): continue
-        with k.push(x, y, 0): fu.bush(k, r.uniform(.5, .5+q*.5), .05, r, 34, r.choice(['leaf', 'leaf2', 'leaf', 'leafp']), size=.3)
-T = [(-3, -20, 7), (3, -28, 8.5), (12, -21, 5.5), (17, -30, 7), (27, -31, 6.5), (40, -30, 7.5), (54, -30, 7), (64, -31, 8), (52, -17, 5.2), (66, -18, 6.5), (70.8, 6, 7), (71, 16, 7.6), (71, 27, 7), (71, 38, 8), (-14, -8, 8), (-16, 4, 8.6), (-14, 16, 8), (-16, 28, 9), (-13, 40, 8), (-24, -18, 9), (-34, -28, 9), (-30, -6, 9.5), (-48, -20, 9), (-60, -29, 9), (-44, 6, 10), (-62, 4, 9), (-34, 22, 10), (-56, 26, 10), (6, 46, 9), (20, 48, 9), (34, 46, 9), (50, 48, 9), (62, 46, 8.6), (-20, -54, 9), (4, -55, 9.5), (28, -54, 9), (56, -55, 9), (-46, -55, 9)]
-for x, y, h in T: tree(x, y, .02, h, r, r.choice(['leaf', 'leaf', 'leaf2']) if h > 5.6 else 'leafp', int(330+h*22), .62)
-for x, y in [(-4+i*7.4, -12.4) for i in range(10)]+[(-66+i*9.5, -33.3) for i in range(15)]+[(9, -23), (22, -29), (38, -25), (53, -20)]: k.cyl('blackm', x, y, 0, .85, .07, seg=10); k.cyl('lamp', x, y, .85, 1.02, .075, seg=10); k.cyl('blackm', x, y, 1.02, 1.06, .09, seg=10)
-for x in range(-66, 74, 20): k.tube('blackm', [(x, -36.4, 0), (x, -36.4, 6.6), (x, -36.7, 7.2), (x, -38.4, 7.5)], .07, 7); k.box('lamp', x-.12, -39, 7.42, x+.12, -38.2, 7.5)
 def cafe(x, y, umb, r):
     with k.push(x, y, .06, r.uniform(0, 90)):
         k.cyl('walnut', 0, 0, .70, .74, .42, seg=20); k.cyl('blackm', 0, 0, 0, .7, .04, seg=8)
         for a in range(4):
             with k.push(0, 0, 0, a*90+45): k.box('linen', -.23, -.98, .40, .23, -.55, .47, .03, 2); k.box('rattan', -.24, -1.03, .36, .24, -.95, .82, .03, 2); k.box('blackm', -.2, -.95, 0, -.17, -.92, .4); k.box('blackm', .17, -.95, 0, .2, -.92, .4); k.box('blackm', -.2, -.6, 0, -.17, -.57, .4); k.box('blackm', .17, -.6, 0, .2, -.57, .4)
         if umb: k.cyl('walnut', 0, 0, .7, 2.75, .03, seg=8); k.lathe('linen', [(1.55, 2.25), (1.5, 2.3), (.05, 2.78), (0, 2.78)], 8, 0, 0, 0, False)
-for i in range(13): cafe(11.5+i*3.0+r.uniform(-.4, .4), -3.9+(i % 2)*1.9, i % 3 == 1, r)
 def car(x, y, rz, body):
     with k.push(x, y, .03, rz):
         k.box(body, -2.3, -.90, .32, 2.3, .90, .86, .20, 4)
@@ -230,19 +271,39 @@ def car(x, y, rz, body):
             for b in (-.84, .84): 
                 with k.push(a, b, .33, 0, 90): k.cyl('charcoal', 0, 0, -.11, .11, .33, seg=20); k.cyl('ceramic', 0, 0, -.118, .118, .19, seg=12)
         for b in (-.62, .62): k.box('head', 2.27, b-.2, .60, 2.315, b+.2, .70); k.box('tail', -2.315, b-.22, .62, -2.28, b+.22, .72)
-for a in ((12, -45.3, 0, 'car1'), (-34, -45.4, 0, 'car2'), (52, -40.3, 180, 'car3'), (-10, -40.2, 180, 'car2'), (81.8, -18, 90, 'car1'), (76.8, 14, -90, 'car2'), (71.6-6.2, 36, 90, 'car1')): car(*a)
+r = random.Random(21); k.poly('paving', PLOT, 0, .05)
+k.poly('brick', [(18.5, -3.2), (21.5, -6.4), (62.0, -6.4), (62.2, -4.6), (21.9, -4.6), (19.6, -2.4)], .05, .065)
+GL = [[(-14.6, -4.9), (11.6, .2), (7.2, 2.6), (.6, 14.2), (-.6, 15.0), (-2.2, 12.6)], [(16.4, -1.9), (19.2, -3.6), (28.8, -13.0), (30.0, -14.6), (33.6, -11.2), (34.6, -8.4), (23.4, -7.6), (19.4, -3.9)], [(46.6, -8.6), (61.4, -8.4), (61.4, -7.3), (46.6, -7.3)]]
+for g in GL: k.poly('grass', g, .05, .17)
+k.poly('road', [(63.0, -9.2), (66.6, -9.0), (70.6, 20), (66.7, 20)], .05, .07)
+def boundary(a, b, h=1.1):
+    L = math.dist(a, b)
+    with k.push(a[0], a[1], 0, math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))): k.box('white2', 0, -.12, 0, L, .12, h); k.box('dark2', 0, -.16, h, L, .16, h+.08); hedge(.2, L-.2, .25, .8, .1, 1.3, rnd, 'leaf', 16)
+for i in range(4): boundary(PLOT[i], PLOT[i+1])
+boundary((67.0, -2), PLOT[0]); boundary(PLOT[4], (22.5, -8.95), .7)
+RP = [tuple(xy(p).tolist()) for p in ROAD[6:17]]; curve(RP, 9.2, .012, 'kerb', 120); curve(RP, 6.0, .03, 'road', 120)
+for i in range(13):
+    x = 22.6+i*2.9+r.uniform(-.3, .3)
+    if not 35.5 < x < 46: cafe(min(x, 46+(x-46)*.7), -2.2-(i % 2)*.9, i % 3 == 1, r)
+for x, y, h in ((-9, -2.6, 5), (-2, 3.5, 6), (3.5, 3.4, 5.2), (-1.5, 9.5, 5.6), (22.5, -6.2, 4.6), (27.5, -9.4, 5.2), (31.6, -11.2, 4.4)): tree(x, y, .1, h, r, 'leafp' if h < 5 else r.choice(['leaf', 'leaf2']), int(300+h*24), .55)
+for cx, cy, a, b, n in ((-8, -2.4, 3, 1.2, 9), (1, 7, 3, 4, 14), (27, -9.5, 4, 2.4, 16), (54, -7.9, 6.5, .3, 16), (-3, 6, 3, 4, 10)):
+    for _ in range(n):
+        with k.push(cx+r.uniform(-a, a), cy+r.uniform(-b, b), .1): fu.bush(k, r.uniform(.4, .8), .05, r, 36, r.choice(['leaf', 'leaf2', 'leafp', 'leaf']), size=.27)
+for x, y in [(23+i*5.5, -6.9) for i in range(8)]+[(35, -11.6), (31, -14.6), (48, -8.9), (60.5, -8.8)]: k.cyl('blackm', x, y, 0, .85, .07, seg=10); k.cyl('lamp', x, y, .85, 1.02, .075, seg=10); k.cyl('blackm', x, y, 1.02, 1.06, .09, seg=10)
+for i, off, rev, body in ((1.6, 1.5, 0, 'car2'), (3.3, -1.5, 1, 'car1'), (5.5, 1.5, 0, 'car3'), (7.4, -1.5, 1, 'car2'), (8.7, 1.5, 0, 'car1')):
+    a, b = RP[int(i)], RP[int(i)+1]; t = i-int(i); d = math.atan2(b[1]-a[1], b[0]-a[0]); car(a[0]+(b[0]-a[0])*t-math.sin(d)*off, a[1]+(b[1]-a[1])*t+math.cos(d)*off, math.degrees(d)+180*rev, body)
 # ---------------------------------------------------------------- bake + export
 sd = Vector(SUN.tolist()); light('SUN', (0, 0, 90), 7.5, (1, .62, .34), 1.6, sd.to_track_quat('Z', 'Y').to_euler())
-for i in range(7): light('POINT', (12+i*6, -2.2, 6.8), 260, (1, .78, .52), .3)
+for i in range(7): light('POINT', (22+i*5.5, -2.2, 6.8), 260, (1, .78, .52), .3)
 LF = ('leaf', 'leaf2', 'leafp', 'leafstem', 'bark'); SITE = ('grass', 'paving', 'brick', 'road', 'kerb', 'line')
 ap = k.parts; k.parts = [p for p in ap if p[0] in LF]; leaf = k.mesh('leaf'); k.parts = [p for p in ap if p[0] not in LF and p[0] not in SITE]; ob = k.mesh('tower'); k.parts = [p for p in ap if p[0] in SITE]; site = k.mesh('site')
 print('tower', len(ob.data.polygons), 'leaf', len(leaf.data.polygons), 'site', len(site.data.polygons), flush=True)
 if '--view' in sys.argv:
     cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); sc.camera = co; sc.render.resolution_x, sc.render.resolution_y = 720, 540; sc.cycles.samples = 12; sc.cycles.use_denoising = True; cam.clip_end = 5000; sc.view_settings.exposure = .1
-    for i, (c, l, fv) in enumerate([((78, -72, 9), (34, 0, 19), 52), ((20, -74, 52), (32, 8, 16), 50), ((100, -34, 14), (54, 4, 18), 50), ((30, -36, 5), (40, 6, 14), 70)]):
+    for i, (c, l, fv) in enumerate([((84, -66, 14), (34, 6, 19), 56), ((-34, -58, 30), (30, 10, 16), 54), ((48, -24, 4), (36, 6, 10), 72), ((-30, 76, 44), (30, 20, 16), 50), ((30, -60, 92), (33, 16, 28), 44), ((36, 20, 84), (36, 20.4, 12), 36)]):
         if '--one' in sys.argv and i != int(sys.argv[-1]): continue
         c, l = Vector(c), Vector(l); co.location = c; co.rotation_euler = (l-c).to_track_quat('-Z', 'Y').to_euler(); cam.angle = math.radians(fv); sc.render.filepath = f'{WORK}/t_{i}.png'; bpy.ops.render.render(write_still=True)
     sys.exit()
-vc = bake_vertex(leaf, 48); print('leaf baked', flush=True); lm = bake_lightmap(ob, SIZE, SPP, seen=lambda c, n: .4 if c[1] > LY-1.5 or c[0] < 1.5 else .7 if c[1] > 3 and c[2] < ROOF and c[0] < LX-4 else 1); print('tower baked', flush=True); ls = bake_lightmap(site, 2048, SPP)
+vc = bake_vertex(leaf, 48); print('leaf baked', flush=True); lm = bake_lightmap(ob, SIZE, SPP, seen=lambda c, n: .5 if c[1] > LY-1.5 else .8 if CX0-2 < c[0] < CX1+2 and CY0-2 < c[1] < CY1+2 and c[2] > ZC-1 else .7 if c[1] > 3 and c[2] < ROOF and c[0] < LX-4 else 1); print('tower baked', flush=True); ls = bake_lightmap(site, 2048, SPP)
 np.savez_compressed(f'{WORK}/tower.npz', lm=lm.astype(np.float16), ls=ls.astype(np.float16))
 pickle.dump(dict(main=extract(ob, uv=True), site=extract(site, uv=True), leaf=extract(leaf, vcol=vc)), open(f'{WORK}/tower.pkl', 'wb')); print('baked tower')
