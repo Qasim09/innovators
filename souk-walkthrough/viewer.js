@@ -169,7 +169,7 @@ function home(id) {
   if (homes[id]) return homes[id];
   return homes[id] = Promise.all([geo(id), lightmap(id), geo(id + '_leaf')]).then(function (r) {
     var g = new T.Group(), m = r[0].meta; build(r[0], { lm: r[1], scale: m.scale }, g); build(r[2], { vs: r[2].meta.vs }, g);
-    var h = { id: id, g: g, m: m, ceil: g.children.filter(function (o) { return CEIL.test(o.name); }), rooms: m.rooms, env: {} }; m.rooms.forEach(function (q) { h[q.id] = q; }); h.floor = bytes(m.walk.b); h.real = !!m.pos; h.hall = /^w\d/.test(id); g.visible = false;
+    var h = { id: id, g: g, m: m, ceil: g.children.filter(function (o) { return CEIL.test(o.name); }), rooms: m.rooms, env: {} }; m.rooms.forEach(function (q) { h[q.id] = q; }); h.floor = bytes(m.walk.b); h.real = !!m.pos; h.hall = /^w/.test(id); g.visible = false;
     [id, id + '_lm', id + '_leaf'].forEach(function (n) { delete scripts[n]; });      // the packed files are no longer needed
     if (h.hall) { g.children.forEach(function (o) { o.material.polygonOffset = true; o.material.polygonOffsetFactor = 1.5; o.material.polygonOffsetUnits = 4; }); plates(h); } scene.add(g); return h;
   }).catch(function (e) { delete homes[id]; throw e; });
@@ -193,11 +193,15 @@ function without(h, n) {        // the storey without one apartment, because its
 }
 function quad(w, h) { var g = new T.BufferGeometry(); w /= 2; h /= 2; g.setAttribute('position', new T.Float32BufferAttribute([-w, -h, 0, w, -h, 0, w, h, 0, -w, h, 0], 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }
 function plates(h) {            // number and live status beside every front door
-  h.plates = h.m.doors.map(function (d) { var c = document.createElement('canvas'); c.width = 176; c.height = 224; var t = new T.Texture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; var o = new T.Mesh(quad(.22, .28), new T.MeshBasicMaterial({ map: t })); o.name = 'plate'; o.position.set(d.plate[0] + d.out[0] * .004, d.plate[1], d.plate[2] + d.out[1] * .004); o.rotation.y = Math.atan2(d.out[0], d.out[1]); o.door = d; h.g.add(o); return o; });
+  h.plates = h.m.doors.map(function (d) { var c = document.createElement('canvas'); c.width = d.shop ? 256 : 176; c.height = d.shop ? 140 : 224; var t = new T.Texture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; var o = new T.Mesh(d.shop ? quad(.62, .34) : quad(.22, .28), new T.MeshBasicMaterial({ map: t })); o.name = 'plate'; o.position.set(d.plate[0] + d.out[0] * .004, d.plate[1], d.plate[2] + d.out[1] * .004); o.rotation.y = Math.atan2(d.out[0], d.out[1]); o.door = d; h.g.add(o); return o; });
 }
 function paintPlates(h, f) {
-  h.plates.forEach(function (o) { var l = window.SOUK_LIVE ? SOUK_LIVE.get(f.id, o.door.n) : null, c = o.material.map.image, x = c.getContext('2d'); x.fillStyle = '#10312c'; x.fillRect(0, 0, 176, 224); x.textAlign = 'center'; x.fillStyle = '#f6f1e7'; x.font = '600 104px "Cormorant Garamond",Georgia,serif'; x.fillText(o.door.n, 88, 112);
+  h.plates.forEach(function (o) { var l = window.SOUK_LIVE ? SOUK_LIVE.get(f.id, o.door.n) : null, c = o.material.map.image, x = c.getContext('2d'); if (o.door.shop) { shopSign(x, o.door.n, l); o.material.map.needsUpdate = true; return; } x.fillStyle = '#10312c'; x.fillRect(0, 0, 176, 224); x.textAlign = 'center'; x.fillStyle = '#f6f1e7'; x.font = '600 104px "Cormorant Garamond",Georgia,serif'; x.fillText(o.door.n, 88, 112);
     if (l) { x.fillStyle = STATE[l.st][1]; x.fillRect(0, 150, 176, 74); x.fillStyle = '#fff'; x.font = '700 27px "Nunito Sans",system-ui,sans-serif'; x.fillText(STATE[l.st][0], 88, 197); } o.material.map.needsUpdate = true; });
+}
+function shopSign(x, n, l) {
+  x.fillStyle = '#10312c'; x.fillRect(0, 0, 256, 140); x.textAlign = 'center'; x.fillStyle = '#f6f1e7'; x.font = '600 62px "Cormorant Garamond",Georgia,serif'; x.fillText('Shop ' + n, 128, l ? 66 : 90);
+  if (l) { x.fillStyle = STATE[l.st][1]; x.fillRect(0, 92, 256, 48); x.fillStyle = '#fff'; x.font = '700 28px "Nunito Sans",system-ui,sans-serif'; x.fillText(STATE[l.st][0], 128, 126); }
 }
 function roomEnv(h, id) {        // what glossy surfaces reflect, captured once from the middle of each room
   if (!h.env[id]) {
@@ -267,7 +271,7 @@ function ceiling(h, on) { h.ceil.forEach(function (o) { o.visible = on; }); h.g.
 function setDome(a) { dome.material.uniforms.a.value = a; dome.visible = a > 0; outside(a < 1); W.tower.visible = a < 1 && (!S.home || S.home.real); if (S.home && S.home.real) shell(S.home, a < 1); }
 var STOREY = null;              // the fully built storey, once loaded
 function shell(h, on) {         // inside a real apartment: the rest of its storey around it, and the tower above and below
-  var y = h.g.position.y; CUT.constant = y - .06; CUTUP.constant = -(y + 2.89); if (!STOREY || h.hall) return; var g = STOREY.g; g.visible = on; if (on) { g.scale.y = 1; g.position.set(0, y, 0); g.updateMatrixWorld(true); without(STOREY, h.m.unit); ceiling(STOREY, true); }
+  var y = h.g.position.y; CUT.constant = y - .06; CUTUP.constant = -(y + (h.m.H || 2.85) + .04); if (!STOREY || h.hall) return; var g = STOREY.g; g.visible = on; if (on) { g.scale.y = 1; g.position.set(0, y, 0); g.updateMatrixWorld(true); without(STOREY, h.m.unit); ceiling(STOREY, true); }
 }
 function unshell() { CUTUP.constant = -1000; if (STOREY) { STOREY.g.visible = false; without(STOREY, 0); } }
 function storey(f) { return home('w' + f.plan).then(function (h) { return STOREY = h; }); }
@@ -327,7 +331,7 @@ async function makeFloor(f) {
   z.hot = flat(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: '#ffb64a', transparent: true, opacity: .42, depthWrite: false, side: T.DoubleSide }), 3); z.sel = flat(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: '#1f8f6a', transparent: true, opacity: .55, depthWrite: false, side: T.DoubleSide }), 2); z.type = flat(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: '#2aa37a', transparent: true, opacity: .36, depthWrite: false, side: T.DoubleSide }), 1);
   z.tint = {}; Object.keys(STATE).forEach(function (k) { z.tint[k] = flat(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: STATE[k][1], transparent: true, opacity: .5, depthWrite: false, side: T.DoubleSide }), 1); });
   [z.hot, z.sel, z.type].concat(Object.keys(z.tint).map(function (k) { return z.tint[k]; })).forEach(function (m) { m.visible = false; m.frustumCulled = false; g.add(m); }); g.position.set(-5, z.y, -45.6);
-  if (big && (z.big = await big)) { z.big.g.position.set(0, f.y0 + .13, 0); z.big.g.visible = true; Object.keys(z.tint).forEach(function (k) { z.tint[k].material.opacity = S.flat ? .5 : .3; }); without(z.big, 0); ceiling(z.big, false); up.visible = false; z.paper = g.children[0]; z.edge = g.children[1]; } return z;
+  if (big && (z.big = await big)) { z.big.g.position.set(0, f.y0 + .13, 0); z.big.g.visible = true; Object.keys(z.tint).forEach(function (k) { z.tint[k].material.opacity = S.flat ? .5 : .3; }); without(z.big, 0); ceiling(z.big, false); z.big.units = z.units; up.visible = false; z.paper = g.children[0]; z.edge = g.children[1]; } return z;
 }
 function paint(m, units, y) { m.visible = !!units.length; if (!units.length) return; var p = [], ix = []; units.forEach(function (u) { var o = p.length / 3; for (var i = 0; i < u.p.length; i += 2) p.push(u.p[i] / 100, y, u.p[i + 1] / 100); u.t.forEach(function (q) { ix.push(q + o); }); }); m.geometry.dispose(); m.geometry = new T.BufferGeometry(); m.geometry.setAttribute('position', new T.Float32BufferAttribute(p, 3)); m.geometry.setIndex(ix); }
 function squash(k) {             // 1 = built in 3D, 0 = flat drawing
@@ -391,7 +395,7 @@ function floorPanel(keep) {
   var li = LV(u), stock = stocked(f);
   if (u) {
     var home = u.kind !== 'shop', name = home ? (f.penthouse ? 'Penthouse ' : 'Apartment ') + u.n : 'Shop ' + u.n;
-    h += '<p class="fl">' + esc(f.name) + '</p><h2>' + esc(name) + '</h2><p class="ar">' + esc((home ? (f.penthouse ? 'Two bed, ' : CFG.homes[u.kind].name.replace(' Apartment', '') + ', ') : '') + size2(li && li.area || u.area)) + (u.extra ? ' plus ' + size2(u.extra) + ' terrace' : '') + '</p>' + unitStock(u) + (home ? '<button class="cta" data-a="in">Step inside</button><p class="sm">' + (ready(f, u.n) ? 'Opens ' + esc(name.toLowerCase()) + ' with its own layout. Furniture and finishes show our idea of it.' : 'Opens our ' + esc(CFG.homes[u.kind].short.toLowerCase()) + ' show home. The layout of ' + esc(name.toLowerCase()) + ' can differ.') + '</p>' : '') + (li && li.st === 'sold' ? '' : '<a class="' + (home ? 'ghost' : 'cta') + '" target="_blank" rel="noopener" href="' + esc(CFG.enquireUrl(name + ' (' + (li ? li.code + ', ' : '') + size2(li && li.area || u.area) + ')', f.name)) + '">Ask about ' + esc(name.toLowerCase()) + '</a>') + '<button class="ghost" data-a="none">Show the whole floor</button>' + asOf();
+    h += '<p class="fl">' + esc(f.name) + '</p><h2>' + esc(name) + '</h2><p class="ar">' + esc((home ? (f.penthouse ? 'Two bed, ' : CFG.homes[u.kind].name.replace(' Apartment', '') + ', ') : '') + size2(li && li.area || u.area)) + (u.extra ? ' plus ' + size2(u.extra) + ' terrace' : '') + '</p>' + unitStock(u) + (!home && F.big ? '<button class="cta" data-a="in">Walk into this shop</button><p class="sm">The shell follows the plan. Shelves and goods only show how it could look.</p>' : '') + (home ? '<button class="cta" data-a="in">Step inside</button><p class="sm">' + (ready(f, u.n) ? 'Opens ' + esc(name.toLowerCase()) + ' with its own layout. Furniture and finishes show our idea of it.' : 'Opens our ' + esc(CFG.homes[u.kind].short.toLowerCase()) + ' show home. The layout of ' + esc(name.toLowerCase()) + ' can differ.') + '</p>' : '') + (li && li.st === 'sold' ? '' : '<a class="' + (home || F.big ? 'ghost' : 'cta') + '" target="_blank" rel="noopener" href="' + esc(CFG.enquireUrl(name + ' (' + (li ? li.code + ', ' : '') + size2(li && li.area || u.area) + ')', f.name)) + '">Ask about ' + esc(name.toLowerCase()) + '</a>') + '<button class="ghost" data-a="none">Show the whole floor</button>' + asOf();
   } else {
     h += '<p class="fl">' + esc(f.name) + '</p><h2>' + esc(f.title) + '</h2>' + (f.text ? '<p>' + esc(f.text) + '</p>' : '') + (f.list ? '<ul>' + f.list.map(function (l) { return '<li class="t">' + esc(l) + '</li>'; }).join('') + '</ul>' : '');
     if (F.big) h += '<button class="cta" data-a="hall">Walk this floor</button>';
@@ -419,21 +423,23 @@ function placeMarks() {
   F.units.forEach(function (u, i) { v.set(u.at[0] - 5, F.y + F.up.scale.y * (shop ? .8 : 1.2), u.at[1] - 45.6).project(cam); e[i].style.transform = 'translate(-50%,-50%) translate(' + ((v.x + 1) / 2 * innerWidth).toFixed(1) + 'px,' + ((1 - v.y) / 2 * innerHeight).toFixed(1) + 'px)'; });
 }
 async function stepInside(u) {
-  if (S.busy || !u || u.kind === 'shop') return; S.busy = true; body.classList.add('busy'); var h, f = S.floor; try { var own = ready(f, u.n); if (own) await storey(f); h = await home(own ? 'a' + f.plan + '_' + u.n : u.kind); } catch (e) { S.busy = false; body.classList.remove('busy'); hint('That home did not load. Check your connection and try again.'); return; }
+  if (S.busy || !u) return; if (u.kind === 'shop') return F.big ? walkFloor(u) : undefined; S.busy = true; body.classList.add('busy'); var h, f = S.floor; try { var own = ready(f, u.n); if (own) await storey(f); h = await home(own ? 'a' + f.plan + '_' + u.n : u.kind); } catch (e) { S.busy = false; body.classList.remove('busy'); hint('That home did not load. Check your connection and try again.'); return; }
   body.classList.remove('busy'); seat(h, f); view('fly'); var a = V(u.at[0] - 5, F.y, u.at[1] - 45.6), d = V(a.x, F.y + 3.2, a.z + 1.6), v = $('#veil'); v.style.background = '#0a201d';
   await flight({ points: [cam.position.clone().lerp(a, .5).add(V(0, 2, 0)), d], q: lookQuat(d, a), fov: 46, time: 1.5, ease: function (t) { return t * t * (1.6 - .6 * t); }, at: [[.62, function () { veil(1, 380); }]] });
   S.back = f; closeFloor(true); near(.05); S.home = h; trim(h); S.from = u; outside(true); var c = front(h); scene.environment = roomEnv(h, c.id); W.tower.visible = h.real; h.g.visible = true; ceiling(h, false); setDome(1); orbit = planOrbit(h); var p = orbitPos(orbit); cam.position.copy(p).add(V(0, 7, 0)); cam.fov = planFov(); cam.updateProjectionMatrix(); cam.quaternion.copy(lookQuat(p, orbit.t)); veil(0, 600); setTimeout(function () { v.style.background = ''; }, 650); S.busy = false; plan();
 }
 function seat(h, f) { if (h.real) { h.g.position.set(h.m.pos[0], f.y0 + .13, h.m.pos[1]); h.g.rotation.y = h.m.rot; h.g.scale.y = 1; h.m.unit = h.hall ? 0 : +h.id.split('_')[1]; } else h.g.position.set(OX[h.id], f.y0 + .13, -1.2); h.g.updateMatrixWorld(true); wipe(h); }
 /* ---------- the corridors: in from the plan, and through any front door ---------- */
-async function walkFloor() {
-  if (S.busy || !F || !F.big) return; S.busy = true; var f = S.floor, h = F.big, r = h.rooms[0], v = $('#veil'); view('fly'); v.style.background = '#0a201d'; var a = V(r.cam[0], F.y, r.cam[2]), d = V(a.x, F.y + 3.4, a.z + 1.2);
+async function walkFloor(u) {          // from the plan down to the first stop, or to one shop and on into it
+  if (S.busy || !F || !F.big) return; S.busy = true; var f = S.floor, h = F.big, r = h.rooms[0], o = u && h.m.doors.filter(function (q) { return q.n === u.n; })[0]; if (o) { var s = snap(h, [o.at[0] + o.out[0] * 1.5, o.at[1] + o.out[1] * 1.5]); r = { cam: [s[0], EYE, s[1]], look: [o.at[0], EYE - .05, o.at[1]] }; }
+  var v = $('#veil'); view('fly'); v.style.background = '#0a201d'; var a = V(r.cam[0], F.y, r.cam[2]), d = V(a.x, F.y + 3.4, a.z + 1.2);
   await flight({ points: [cam.position.clone().lerp(a, .5).add(V(0, 2, 0)), d], q: lookQuat(d, a), fov: 50, time: 1.5, ease: function (t) { return t * t * (1.6 - .6 * t); }, at: [[.62, function () { veil(1, 380); }]] });
-  closeFloor(true); S.from = null; arrive(h, f, V(r.cam[0], EYE, r.cam[2]), V(r.look[0], r.look[1], r.look[2]), r);
+  closeFloor(true); S.from = null; arrive(h, f, V(r.cam[0], EYE, r.cam[2]), V(r.look[0], r.look[1], r.look[2]), o ? null : r); if (o) { await wait(CALM ? 60 : 900); return knock(o); }
 }
+function walkHint(h) { return h.m.shops ? 'Click a shop to walk in. Click the floor or use the arrow keys to walk.' : h.hall ? 'Click a front door to go in. Click the floor or use the arrow keys to walk.' : 'Drag to look around. Click the floor or use the arrow keys to walk.'; }
 function arrive(h, f, at, to, r) {      // stand inside h, in its own axes
   seat(h, f); if (S.home && S.home !== h) S.home.g.visible = false; S.home = h; trim(h); S.floor = f; near(.05); if (h.hall) { without(h, 0); paintPlates(h, f); } h.g.visible = true; outside(true); setDome(0); ceiling(h, true);
-  var p = out(h, at.x, at.y, at.z); cam.position.copy(p); cam.quaternion.copy(lookQuat(p, out(h, to.x, to.y, to.z))); cam.fov = fit(r ? r.fov || 66 : 66); cam.updateProjectionMatrix(); setLook(cam.quaternion); S.room = r ? r.id : null; view('room'); hint(PHONE ? '' : h.hall ? 'Click a front door to go in. Click the floor or use the arrow keys to walk.' : 'Drag to look around. Click the floor or use the arrow keys to walk.');
+  var p = out(h, at.x, at.y, at.z); cam.position.copy(p); cam.quaternion.copy(lookQuat(p, out(h, to.x, to.y, to.z))); cam.fov = fit(r ? r.fov || 66 : 66); cam.updateProjectionMatrix(); setLook(cam.quaternion); S.room = r ? r.id : null; view('room'); hint(PHONE ? '' : walkHint(h));
   if (r) { scene.environment = roomEnv(h, r.id); ui(); } else whereAmI(); veil(0, 600); var v = $('#veil'); setTimeout(function () { v.style.background = ''; }, 650); S.busy = false;
 }
 function doorAt(px, py) {               // the front door under the pointer
@@ -443,15 +449,27 @@ function doorAt(px, py) {               // the front door under the pointer
 }
 function doorTip(x, y) {
   var d = doorAt(x, y), t = $('#tip'); canvas.classList.toggle('pick', !!d); t.classList.toggle('on', !!d); if (!d) return; if (t.door !== d) { t.door = d; var l = window.SOUK_LIVE ? SOUK_LIVE.get(S.floor.id, d.n) : null; }
-  var k = kindOn(S.floor, d.n), i = CFG.units[S.floor.plan][d.n]; l = window.SOUK_LIVE ? SOUK_LIVE.get(S.floor.id, d.n) : null; t.innerHTML = '<b>Apartment ' + d.n + '</b><span>' + esc(kindName(k) + ', ' + size2(l && l.area || i[1])) + '</span>' + tipStock(l) + (ready(S.floor, d.n) ? '' : '<span>Inside view coming soon. Click for its details.</span>'); t.style.transform = 'translate(' + Math.min(x + 18, innerWidth - 270) + 'px,' + Math.max(80, y - 26) + 'px)';
+  var k = kindOn(S.floor, d.n), i = CFG.units[S.floor.plan][d.n]; l = window.SOUK_LIVE ? SOUK_LIVE.get(S.floor.id, d.n) : null; t.innerHTML = '<b>' + (d.shop ? 'Shop ' : S.floor.penthouse ? 'Penthouse ' : 'Apartment ') + d.n + '</b><span>' + esc((d.shop || S.floor.penthouse ? '' : kindName(k) + ', ') + size2(l && l.area || i[1])) + '</span>' + tipStock(l) + (d.shop || ready(S.floor, d.n) ? '' : '<span>Inside view coming soon. Click for its details.</span>'); t.style.transform = 'translate(' + Math.min(x + 18, innerWidth - 270) + 'px,' + Math.max(80, y - 26) + 'px)';
 }
 function unitOf(f, n) { var i = CFG.units[f.plan][n]; return { n: n, kind: i[0], area: i[1], extra: i[2] }; }
 async function knock(d) {               // walk up to the door, then stand in the apartment behind it
-  if (S.busy || fly) return; $('#tip').classList.remove('on'); touring = 0; if (!ready(S.floor, d.n)) { await leave(true); return choose(d.n); } S.busy = true; body.classList.add('busy'); var h = S.home, f = S.floor, g, job = home('a' + S.floor.plan + '_' + d.n), me = loc(h, cam.position), to = snap(h, [d.at[0] + d.out[0] * 1.15, d.at[1] + d.out[1] * 1.15]), P = route(h, snap(h, me), to), L = 0; job.catch(function () {}); P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); });
+  if (S.busy || fly) return; $('#tip').classList.remove('on'); touring = 0; if (d.shop) return walkIn(d); if (!ready(S.floor, d.n)) { await leave(true); return choose(d.n); } S.busy = true; body.classList.add('busy'); var h = S.home, f = S.floor, g, job = home('a' + S.floor.plan + '_' + d.n), me = loc(h, cam.position), to = snap(h, [d.at[0] + d.out[0] * 1.15, d.at[1] + d.out[1] * 1.15]), P = route(h, snap(h, me), to), L = 0; job.catch(function () {}); P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); });
   var eye = out(h, to[0], EYE, to[1]); await flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: lookQuat(eye, out(h, d.at[0], EYE - .1, d.at[1])), fov: fit(62), along: L > 2, time: clamp(.9 + L * .4, 1, 5), ease: function (t) { return t * t * (3 - 2 * t); } });
   try { g = await job; } catch (e) { S.busy = false; body.classList.remove('busy'); hint('That home did not load. Check your connection and try again.'); return; } body.classList.remove('busy');
   var v = $('#veil'); v.style.background = '#0a201d'; veil(1, 320); await wait(CALM ? 60 : 340); S.from = unitOf(f, d.n); seat(g, f); var e = g.m.entry, r = nearest(g, e), n = g.g.worldToLocal(V(d.at[0] - d.out[0] * 1.1, 0, d.at[1] - d.out[1] * 1.1)), s = snap(g, [n.x, n.z]), way = route(g, s, [r.cam[0], r.cam[2]]), q = way[Math.min(2, way.length - 1)]; if (Math.hypot(q[0] - s[0], q[1] - s[1]) < .8) q = [r.look[0], r.look[2]];
   arrive(g, f, V(s[0], EYE, s[1]), V(q[0], EYE - .12, q[1]), null);
+}
+async function walkIn(d) {              // into a shop, which is part of the storey itself
+  var h = S.home, me = snap(h, loc(h, cam.position)), to = snap(h, [d.at[0] - d.out[0] * .75, d.at[1] - d.out[1] * .75]), P = route(h, me, to), L = 0; P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); });
+  var eye = out(h, to[0], EYE, to[1]); await flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: lookQuat(eye, out(h, to[0] - d.out[0] * 2, EYE - .16, to[1] - d.out[1] * 2)), fov: fit(74), along: L > 3, time: clamp(1 + L * .4, 1.2, 6), ease: function (t) { return t * t * (3 - 2 * t); } }); whereAmI();
+}
+function shopAt(h, p) {                 // the shop around a point of the storey
+  if (!h.m.shops || !h.units) return null; var x = (p[0] + 5) * 100, y = (p[1] + 45.6) * 100;
+  return h.units.filter(function (u) { for (var c = false, q = u.p, n = q.length, i = 0, j = n - 2; i < n; j = i, i += 2) if ((q[i + 1] > y) !== (q[j + 1] > y) && x < (q[j] - q[i]) * (y - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) c = !c; return c; })[0] || null;
+}
+function shopCard(u) {                  // its number, size, status and price, while standing in it
+  var b = $('#roomunit'); S.shop = u ? u.n : null; b.hidden = !u; if (!u) return; var l = LV(u); $('#roomname').textContent = 'Shop ' + u.n; $('#roomdims').textContent = size2(l && l.area || u.area);
+  b.innerHTML = (l ? pill(l) + (l.st === 'sold' ? '' : '<strong>' + (l.price ? crore(l.price) : 'Price on request') + '</strong>') : '') + '<button data-shop="' + u.n + '">' + (l && l.price && l.st !== 'sold' ? 'Price and payment plan' : 'Shop details') + '</button>';
 }
 function nearest(h, p) { var b = h.rooms[0], d = 1e9; h.rooms.forEach(function (r) { var e = Math.hypot(r.cam[0] - p[0], r.cam[2] - p[1]); if (e < d) { d = e; b = r; } }); return b; }
 async function goOut() {                // from an apartment back to the corridor
@@ -484,7 +502,7 @@ function plan() {
   return flight({ points: [up, p], q: lookQuat(p, orbit.t), fov: narrow() ? 46 : 36, time: 2.5, step: function (s) { setDome(clamp(mix(a0, 1, s * 2.2), 0, 1)); } });
 }
 function about(h, f) {          // what the panel says about a real apartment or the corridors
-  if (h.hall) return { name: 'Common areas', ar: '', stock: '', line: '' }; var u = unitOf(f, h.m.unit), l = LV(u), sold = l && l.st === 'sold', a = l && l.area || u.area;
+  if (h.hall) return { name: h.m.shops ? 'Shops and passages' : 'Common areas', ar: '', stock: '', line: '' }; var u = unitOf(f, h.m.unit), l = LV(u), sold = l && l.st === 'sold', a = l && l.area || u.area;
   return { name: 'Apartment ' + u.n, ar: CFG.homes[u.kind].name.replace(' Apartment', '') + ', ' + size2(a) + (u.extra ? ' plus ' + size2(u.extra) + ' terrace' : ''), stock: l ? '<div class="price">' + pill(l) + (sold ? '' : '<strong>' + (l.price ? crore(l.price) : 'Price on request') + '</strong>') + '</div>' : '', pay: (l && l.price && !sold ? payPlan(l.price) : '') + (l ? asOf() : ''), line: '' };
 }
 function ui() {
@@ -493,7 +511,7 @@ function ui() {
     h.rooms.map(function (r) { return '<li><button data-r="' + r.id + '"><img src="' + src(r) + '" alt="" loading="lazy"><span><b>' + esc(r.name) + '</b><small>' + esc(r.dims) + '</small></span></button></li>'; }).join('') + '</ul>' + (c.pay || '');
   $('#strip').innerHTML = h.rooms.map(function (r) { return '<button data-r="' + r.id + '"' + (r.id === S.room ? ' class="on" aria-current="true"' : '') + '><img src="' + src(r) + '" alt=""><span>' + esc(r.name) + '</span></button>'; }).join('');
   $('#labels').innerHTML = h.rooms.map(function (r) { return '<div>' + esc(r.name) + '</div>'; }).join('');
-  if (S.room) { var r = h[S.room]; $('#roomhome').textContent = c.name + ', ' + f.name; $('#roomname').textContent = r.name; $('#roomdims').textContent = r.dims; var on = $('#strip .on'); if (on && small()) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }
+  if (S.room) { var r = h[S.room]; $('#roomhome').textContent = c.name + ', ' + f.name; $('#roomname').textContent = r.name; $('#roomdims').textContent = r.dims; shopCard(null); var on = $('#strip .on'); if (on && small()) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }
 }
 async function swap(unit) {
   if (S.busy || !S.home || unit === S.home.id) return; S.busy = true; body.classList.add('busy'); var h; try { h = await home(unit); } catch (e) { S.busy = false; body.classList.remove('busy'); return; } body.classList.remove('busy');
@@ -523,7 +541,7 @@ function route(h, from, to) {       // shortest way through the doorways, keepin
 function thin(h, P) { var o = [P[0]], i = 0; while (i < P.length - 1) { var j = Math.min(P.length - 1, i + 26); while (j > i + 1 && !clear(h, P[i], P[j])) j--; o.push(P[j]); i = j; } return o; }
 function relax(P) { var o = []; P.forEach(function (p, i) { if (i) { var a = P[i - 1], n = Math.floor(Math.hypot(p[0] - a[0], p[1] - a[1]) / .6); for (var k = 1; k <= n; k++) o.push([mix(a[0], p[0], k / (n + 1)), mix(a[1], p[1], k / (n + 1))]); } o.push(p); }); return o; }
 async function walkTo(id) {
-  var h = S.home, r = h && h[id]; if (!r || S.busy) return; var g = h.g.position, end = out(h, r.cam[0], r.cam[1], r.cam[2]), back = V(Math.sin(h.g.rotation.y), 0, Math.cos(h.g.rotation.y)), was = S.view; S.room = id; ui(); view('room'); hint(PHONE ? '' : h.hall ? 'Click a front door to go in. Click the floor or use the arrow keys to walk.' : 'Drag to look around. Click the floor or use the arrow keys to walk.');
+  var h = S.home, r = h && h[id]; if (!r || S.busy) return; var g = h.g.position, end = out(h, r.cam[0], r.cam[1], r.cam[2]), back = V(Math.sin(h.g.rotation.y), 0, Math.cos(h.g.rotation.y)), was = S.view; S.room = id; ui(); view('room'); hint(PHONE ? '' : walkHint(h));
   scene.environment = roomEnv(h, id);
   if (was === 'plan') {
     var a0 = dome.material.uniforms.a.value, over = V(end.x, g.y + 4.6, end.z).addScaledVector(back, .8);
@@ -546,7 +564,7 @@ function stroll(px, py) {       // click on the floor to go there
   to = snap(h, to); var P = route(h, snap(h, me), to), L = 0; P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); }); if (L < .3) return;
   flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: P.length > 2 ? dirQuat(yawTo({ x: P[P.length - 2][0], z: P[P.length - 2][1] }, { x: to[0], z: to[1] }) + h.g.rotation.y, 0) : dirQuat(look.yaw, look.pitch * .5), along: P.length > 2, fov: cam.fov, time: .7 + L * .4 }).then(whereAmI);
 }
-function whereAmI() { var h = S.home; if (!h || S.view !== 'room') return; var b, d = 1e9, me = loc(h, cam.position); h.rooms.forEach(function (r) { var e = Math.min(Math.hypot(r.at[0] - me[0], r.at[1] - me[1]), Math.hypot(r.cam[0] - me[0], r.cam[2] - me[1]) + .4); if (e < d) { d = e; b = r; } }); if (b && b.id !== S.room) { S.room = b.id; ui(); scene.environment = roomEnv(h, b.id); } }
+function whereAmI() { var h = S.home; if (!h || S.view !== 'room') return; var b, d = 1e9, me = loc(h, cam.position); h.rooms.forEach(function (r) { var e = Math.min(Math.hypot(r.at[0] - me[0], r.at[1] - me[1]), Math.hypot(r.cam[0] - me[0], r.cam[2] - me[1]) + .4); if (e < d) { d = e; b = r; } }); if (b && b.id !== S.room) { S.room = b.id; ui(); scene.environment = roomEnv(h, b.id); } var u = shopAt(h, me), n = u ? u.n : null; if (n !== (S.shop || null)) { if (!u) ui(); shopCard(u); } }
 
 /* ---------- input ---------- */
 var ptr = {}, moved = 0, pinch = 0;
@@ -583,6 +601,7 @@ var MOVE = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'tl'
 addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (S.view === 'room') plan(); else if (S.view === 'plan') leave(true); else if (S.view === 'floor') { if (S.unit) choose(null); else toTower(); } else closeInfo(); } if (/INPUT|BUTTON|A/.test(document.activeElement.tagName) && document.activeElement !== canvas && !/^Key/.test(e.code)) return; if (MOVE[e.code] && !e.ctrlKey && !e.metaKey) { keys[MOVE[e.code]] = 1; idle = 0; touring = 0; if (S.view === 'room') e.preventDefault(); } });
 addEventListener('keyup', function (e) { if (MOVE[e.code]) { delete keys[MOVE[e.code]]; whereAmI(); } }); addEventListener('blur', function () { keys = {}; });
 $('#panel').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.r) walkTo(b.dataset.r); else if (b.dataset.u) swap(b.dataset.u); else if (b.dataset.f) openFloor(b.dataset.f); else if (b.dataset.n) choose(+b.dataset.n); else if (b.dataset.k) { S.kind = S.kind === b.dataset.k ? null : b.dataset.k; tint(); floorPanel(true); marks(); } else if (b.dataset.st) { S.st = S.st === b.dataset.st ? null : b.dataset.st; tint(); floorPanel(true); marks(); } else if (b.dataset.go) { var go2 = b.dataset.go.split('|'); jump(go2[0], +go2[1]); } else if (b.dataset.a === '3d') flatten(false); else if (b.dataset.a === '2d') flatten(true); else if (b.dataset.a === 'in') stepInside(S.unit); else if (b.dataset.a === 'hall') walkFloor(); else if (b.dataset.a === 'none') choose(null); else if (b.dataset.a === 'exit') toTower(); else if (b.dataset.a === 'floor') leave(true); else if (b.dataset.a === 'close') closeInfo(); });
+$('#roomunit').addEventListener('click', async function (e) { var b = e.target.closest('button'), n; if (!b || S.busy || fly) return; n = +b.dataset.shop; touring = 0; await leave(true); choose(n); });
 $('#strip').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { touring = 0; walkTo(b.dataset.r); } });
 $('#plan').addEventListener('click', function () { plan(); }); $('#out').addEventListener('click', goOut); $('#tour').addEventListener('click', tour);
 $('#home').addEventListener('click', function () { if (S.home) leave(); else if (S.view === 'floor') toTower(); else closeInfo(); });

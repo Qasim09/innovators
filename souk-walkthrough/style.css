@@ -94,3 +94,4 @@ body.busy::after{content:"";position:fixed;z-index:8;top:0;left:0;height:2px;wid
 }
 @media(max-height:700px) and (min-width:821px){#floors{margin-top:-216px;gap:0}#floors button{height:31px}#floors b{width:28px;height:28px;font-size:12px}#strip button{flex-basis:54px;min-height:38px;width:92px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01s!important;animation:none!important}}
+#roomunit{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px;text-shadow:0 1px 8px #0a2420}#roomunit[hidden]{display:none}#roomunit .st{text-shadow:none}#roomunit strong{font:600 28px/1 var(--serif)}#roomunit button{text-decoration:underline;text-underline-offset:4px;padding:8px 0;font-weight:600}
