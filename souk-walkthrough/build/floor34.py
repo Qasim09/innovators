@@ -11,6 +11,9 @@ import furn as fu, walk
 from sky import SUN
 ARG = [a for a in sys.argv[1:] if a[0] != '-']; WHO = ARG[0]; ALL = WHO == 'floor'; N = 0 if ALL else int(WHO); SIZE = int(ARG[1]) if len(ARG) > 1 else (4096 if ALL else 1536); SPP = int(ARG[2]) if len(ARG) > 2 else (24 if ALL else 64)
 HERE = os.path.dirname(os.path.abspath(__file__)); D = json.load(open(HERE+'/rooms34.json')); L34 = {u['n']: u for u in json.load(open(HERE+'/layout34.json'))['units']}
+for n_ in (6, 9, 13, 14, 19):          # these mirrors stood level with the tiles or behind them: the vanity moves 3.5 cm into the room
+    for i_ in next(r for r in L34[n_]['rooms'] if r['id'] == 'bath')['items']:
+        if i_['t'] == 'vanity': a_ = math.radians(i_['rz']); i_['x'] += .035*math.sin(a_); i_['y'] -= .035*math.cos(a_)
 def once(ops):         # the sheet sometimes draws one opening as two strips on top of each other: keep one
     out = []
     for o in ops:
@@ -19,6 +22,9 @@ def once(ops):         # the sheet sometimes draws one opening as two strips on 
     return out
 for u_ in L34.values(): u_['open'] = once(u_['open'])
 D['open'] = once(D['open'])
+for n_, r_ in ((14, [64, 76]), (15, [65, 79])):          # bedroom doors that opened across the bathroom doorway: hinged on the other side
+    for o in L34[n_]['open']:
+        if o['k'] == 'door' and sorted(o['r']) == r_: o['s'] = [1-o['s'][0], *o['s'][1:]]
 M = dict(wall=('#e6e0d6',0), accent=('#b7a48c',0), ceil=('#efe9df',0), cap=('#1d2a28',0), floor=('#b59a7c',0), deck=('#80604a',0), tile=('#cfc7ba',0), tiled=('#a89d8e',0), paving=('#b3a491',0), dark=('#2f2d2c',0),
   walnut=('#735540',0), walnutd=('#46352a',0), panel=('#cdbfae',0), plaster=('#ddd3c5',0), cream=('#d8cdbd',0), marble=('#e6dfd6',0), boucle=('#d9cfc0',0), linen=('#e9e3d8',0), taupe=('#8d7a68',0),
   olive=('#6b6a48',0), green=('#1f4438',0), rust=('#a3522b',0), grey=('#77706a',0), charcoal=('#34322f',0), sand=('#bfae93',0), rug=('#cbbfae',0), rugc=('#cbbfae',0), canvas=('#e8dfd0',0), curtain=('#efe8dc',0),
@@ -292,21 +298,26 @@ def frame_room(r, cx, hide):          # stand where the picture is filled by the
     import shapely
     R = next((q for q in L34[N]['rooms'] if q['id'] == r['id']), None)
     if R is None or R['type'] == 'dress': return
+    AGAIN = {8: ('lounge',), 10: ('bath',), 11: ('bath', 'lounge'), 13: ('lounge',), 14: ('lounge',)}; hard = R['id'] in AGAIN.get(N, ())       # first pick looked at a door or into the next room
+    VIEW = {(2, 'bed'): ((47.15, .95), (48.5, 3.5)), (14, 'bath'): ((56.55, 16.95), (57.45, 18.15)), (15, 'bath'): ((52.45, 16.95), (51.2, 18.05))}      # chosen by eye
+    if (N, R['id']) in VIEW:
+        c, l = (np.array(turn(q)) for q in VIEW[N, R['id']]); i = np.hypot(*(cx-c).T).argmin(); c = cx[i]; r['cam'][0], r['cam'][2] = round(float(c[0]), 3), round(float(-c[1]), 3); r['look'] = [round(float(l[0]), 3), 1.12, round(float(-l[1]), 3)]; print('  ', name_(r), 'new view'); return
     K = .7 if R['type'] in ('bath', 'kitchen') else 1.5; g = rooms[R['cell']]['g']; I = [i for i in R['items'] if i['t'] in ('wardrobe', 'fridge', 'plant', 'shower')]; near_ = walls.union(hide).intersection(g.buffer(.6));
     for i in I: q = np.array(turn([i['x'], i['y']])); near_ = near_.union(Point(q).buffer(.36))
     win = [np.mean([turn(p) for p in o['p']], 0) for o in L34[N]['open'] if (o['k'] == 'win' or o['bal']) and g.distance(Point(np.mean([turn(p) for p in o['p']], 0))) < .35]; main = [np.array(turn([i['x'], i['y']])) for i in R['items'] if i['t'] in ('bed', 'sofa', 'table', 'dining', 'basin', 'vanity', 'counter')]
-    A = np.radians(np.arange(0, 360, 5)); U = np.c_[np.cos(A), np.sin(A)]; B = near_.boundary
+    A = np.radians(np.arange(0, 360, 5)); U = np.c_[np.cos(A), np.sin(A)]; B = near_.boundary; B = unary_union([B, g.buffer(.14).boundary]) if hard and K < 1 else B; mid = np.array(g.centroid.coords[0])
     def score(p):
         rays = shapely.linestrings(np.stack([np.broadcast_to(p, U.shape), p+U*9], 1)); h = shapely.intersection(rays, B); n = np.array([9. if q.is_empty else Point(p).distance(q) for q in h]); out = []
         for a in range(0, 72, 2):
             w = np.arange(a-7, a+8) % 72; L = np.minimum(n[w], 5.5); v = L.mean()-3*(L < K).mean(); c = math.cos(math.radians(32))
             f = lambda Q: max([1. if (q-p) @ U[a] > c*np.linalg.norm(q-p) and np.linalg.norm(q-p) > 1.4 else 0. for q in Q], default=0.)
+            if hard: v -= 1.6*(L[4:11] < (1.2 if K < 1 else 2.8)).mean()+.9*(L < 2).mean()*(K > 1); d = mid-p; v -= 4*(not g.buffer(.14).contains(Point(p)) and d @ U[a] < .8*np.linalg.norm(d))
             out.append((v+.9*f(win)+1.1*f(main), a))
         return max(out)
     p0 = np.array([r['cam'][0], -r['cam'][2]]); d0 = np.array([r['look'][0], -r['look'][2]])-p0; a0 = math.degrees(math.atan2(d0[1], d0[0]))
     rays = shapely.linestrings(np.stack([np.broadcast_to(p0, (15, 2)), p0+9*np.c_[np.cos(np.radians(a0+np.arange(-35, 36, 5))), np.sin(np.radians(a0+np.arange(-35, 36, 5)))]], 1)); n0 = np.array([9. if q.is_empty else Point(p0).distance(q) for q in shapely.intersection(rays, B)])
-    if (n0 < K).mean() < .2: return          # already a clear view
-    C_ = cx[shapely.contains_xy(g.buffer(-.3), cx[:, 0], cx[:, 1])]; C_ = C_ if len(C_) else cx[shapely.contains_xy(g.buffer(.5), cx[:, 0], cx[:, 1])]; C_ = C_[::max(1, len(C_)//110)]
+    if (n0 < K).mean() < .2 and not hard: return          # already a clear view
+    C_ = cx[shapely.contains_xy(g.buffer(-.3), cx[:, 0], cx[:, 1])]; C_ = C_ if len(C_) or not hard else cx[shapely.contains_xy(g.buffer(-.1), cx[:, 0], cx[:, 1])]; C_ = C_ if len(C_) else cx[shapely.contains_xy(g.buffer(.5), cx[:, 0], cx[:, 1])]; C_ = C_[::max(1, len(C_)//110)]
     if not len(C_): return
     b = max(((*score(p), *p) for p in C_), key=lambda t: t[0]); p = np.array(b[2:]); l = p+U[b[1]]*2.6; r['cam'][0], r['cam'][2] = round(float(p[0]), 3), round(float(-p[1]), 3); r['look'] = [round(float(l[0]), 3), 1.12, round(float(-l[1]), 3)]; print('  ', name_(r), 'new view')
 name_ = lambda r: f"{N} {r['id']}"

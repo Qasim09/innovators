@@ -22,8 +22,9 @@ def flats(P, N, C, I):
     so the light runs evenly over a whole wall. Returns the clean light and which texels were done."""
     import pyoidn
     from scipy.ndimage import map_coordinates, gaussian_filter
-    out = np.zeros_like(C); done = np.zeros(len(P), bool); q = np.round(N*50); off = np.round((P*N).sum(1)/.004); key = np.concatenate([q, off[:, None]], 1).astype(np.int64)
-    u, inv, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True); inv = inv.ravel(); order = np.argsort(inv, kind='stable'); start = np.concatenate([[0], np.cumsum(cnt)])
+    out = np.zeros_like(C); done = np.zeros(len(P), bool); q = np.round(N*50); off = (P*N).sum(1); _, way = np.unique(q.astype(np.int64), axis=0, return_inverse=True); way = way.ravel()
+    o = np.lexsort((off, way)); inv = np.empty(len(P), np.int64); inv[o] = np.cumsum((np.diff(way[o], prepend=-1) != 0) | (np.diff(off[o], prepend=-99) > .0015))-1; cnt = np.bincount(inv)      # one group per plane: same facing, and no gap between their depths
+    order = np.argsort(inv, kind='stable'); start = np.concatenate([[0], np.cumsum(cnt)])
     clean = lambda a: np.maximum(pyoidn.denoise(np.ascontiguousarray(a, np.float32), hdr=True, filter_type='RTLightmap') if LM else pyoidn.denoise(np.ascontiguousarray(a, np.float32), hdr=True), 0)
     far_ = WIDE > .2; arc = cKDTree(P[bent(N) & (np.abs(N[:, 1]) < .3) & tall(P, N)][::3]) if far_ else None
     for g in np.flatnonzero(cnt > (70 if far_ else 250)):
@@ -46,6 +47,11 @@ def flats(P, N, C, I):
             elif WIDE and soft: im = spread(im, real, max(WIDE/h, 2.5))
             elif WIDE:      # lamps: soft areas are evened out, real shadow edges stay
                 lo_ = spread(im, real, max(WIDE*.55/h, 1.6 if far_ else .8)); m0, m1 = im.mean(-1), lo_.mean(-1); e = gaussian_filter(np.abs(m0-m1), 1.6)/(m1+.04); raw = pic.mean(-1); far = max(WIDE*.55/h, .8); grain = np.sqrt(np.maximum(gaussian_filter(raw**2, far)-gaussian_filter(raw, far)**2, 0))/(m1+.04)*.34; k = np.clip((e-.14-grain)/.22, 0, 1)[..., None]; im = lo_*(1-k)+im*k
+            if WIDE and not far_ and abs(n[1]) < .3:          # a low strip along a wall, such as the marble above a worktop: too few samples in its height, so the light is evened out along it
+                from scipy.ndimage import label, find_objects
+                lab, _ = label(real)
+                for i, box in enumerate(find_objects(lab), 1):
+                    if (box[0].stop-box[0].start)*h < .8 and (box[1].stop-box[1].start)*h > 1.1: m_ = lab[box] == i; im[box] = np.where(m_[..., None], spread(im[box], m_, (.035/h, .3/h)), im[box])
             if rough is not None and rough.any(): im = np.where(rough[..., None], spread(im, rough, .8/h), im)
             res = res+np.stack([map_coordinates(im[..., c], [at[:, 1], at[:, 0]], order=1, mode='nearest') for c in range(3)], 1)
         out[t] = res; done[t] = True
@@ -83,9 +89,10 @@ def smooth(six, meshes):
     def coarse(X, share, k, sig, edge): s = rng.random(n) < share; g = lum(X); return run(cKDTree(key[s]), key[s], X[s], g, g[s], k, sig, edge=edge)
     C = calm(C, 40, 6); g = lum(run(full, key, C, None, None, 56, .8)); A = run(full, key, C, g, g, 90, .85, edge=.6); A = coarse(A, .2, 60, .85, .38); A = coarse(A, .06, 28, .85, .22)
     B = calm(ind[hit].astype(np.float32), 40, 4); B = run(full, key, B, None, None, 48, .8); B = coarse(B, .16, 60, .8, .6); B = coarse(B, .03, 40, .75, .35); B = run(full, key, B, None, None, 160 if WIDE > .2 else 110, .8) if WIDE else B
-    if WIDE > .2:          # a curved wall is built of narrow strips: one even sweep of light across them
-        up = (np.abs(N[:, 1]) < .3) & tall(P, N); c = bent(N) & up; near_ = cKDTree(P[c][::3]).query(P, distance_upper_bound=.9, workers=-1)[0] < .9; c = np.flatnonzero(c | (near_ & up))
-        if len(c):
-            k2 = np.concatenate([P[c], N[c]*.06], 1).astype(np.float32); s = rng.random(len(c)) < .12; t = cKDTree(k2[s]); d, j = t.query(k2, k=60, workers=-1); w = np.exp(-(d/(d[:, -1:]*.6))**2); A[c] = (A[c][s][j]*w[..., None]).sum(1)/w.sum(1)[:, None]; print('  curved', len(c), 'texels')
     A = A+B
-    out[hit] = A; print('  smoothed', n, 'texels'); return out, full_
+    out[hit] = A
+    if WIDE > .2:          # a curved wall is built of narrow strips: one even sweep of light across them, fading out where the straight wall begins
+        P = pos[full_]; N = nor[full_]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6); F = fac[full_]; up = (np.abs(F[:, 1]) < .3) & tall(P, N); c = bent(F) & up; d = cKDTree(P[c][::3]).query(P, distance_upper_bound=.9, workers=-1)[0]; c = np.flatnonzero(up & (c | (d < .9))); d = np.where(bent(F[c]), 0, d[c])
+        if len(c):
+            X = out[full_]; k2 = np.concatenate([P[c], N[c]*.06], 1).astype(np.float32); s = rng.random(len(c)) < .12; t = cKDTree(k2[s]); r, j = t.query(k2, k=60, workers=-1); w = np.exp(-(r/(r[:, -1:]*.6))**2); w = (X[c][s][j]*w[..., None]).sum(1)/w.sum(1)[:, None]; m = np.clip((.9-d)/.5, 0, 1)[:, None]; X[c] = w*m+X[c]*(1-m); out[full_] = X; print('  curved', len(c), 'texels')
+    print('  smoothed', n, 'texels'); return out, full_
