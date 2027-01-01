@@ -67,7 +67,8 @@ MORE34 = [(C((563, 1521), (668, 1521)), 'win'), (C((713, 66), (652, 153)), 'win'
   (B((1160, 74), (1338, 74)), 'glaze'), (B((1494, 196), (1470, 374)), 'glaze'), (B((1463, 436), (1434, 640)), 'glaze'), (C((928, 1517), (1068, 1517)), 'glaze'), (M((503, 303), (542, 250)), 'glaze'), (M((709, 394), (709, 463)), 'rail'), (M((719, 775), (791, 775)), 'rail')]
 THICK34 = [B((1012, 66), (1028, 66), (1028, 478), (1012, 478)), B((1012, 66), (1160, 66), (1160, 82), (1012, 82)), B((1338, 66), (1480, 66), (1480, 82), (1338, 82)), B((1501, 105), (1517, 105), (1502, 197), (1487, 195)), B((1463, 373), (1479, 375), (1470, 437), (1454, 435)), B((1427, 638), (1443, 640), (1440, 660), (1424, 658)), D((30, 352), (46, 352), (46, 898), (30, 898)), C((820, 1510), (928, 1510), (928, 1525), (820, 1525)), C((1068, 1510), (1190, 1510), (1190, 1525), (1068, 1525)), A((1103, 46), (1140, 46), (1140, 56), (1103, 56))]
 LIFT = [M((709, 328), (787, 328), (787, 394), (709, 394)), M((584, 893), (668, 893), (668, 966), (584, 966)), M((1762, 78), (1841, 78), (1841, 156), (1762, 156))]
-from sheets import READ
+from sheets import READ, FIX
+SAYS = FIX[FL].get('says', {})
 if FL == '34': FALSE, PLAIN, MORE, THICK = FALSE34, PLAIN34, MORE34, THICK34
 else: FALSE, PLAIN, MORE, THICK, LIFT = READ(FL, M, MORE34, THICK34, LIFT)
 def snap(r, mpp):        # straight edges: pull every edge onto the direction it was drawn in
@@ -93,17 +94,18 @@ def swing(im, p):        # [hinge end, side]: the quarter circle that is really 
     return [best[1], best[2], round(float(best[0]), 2)]
 def tidy(q):        # the small half sign is often read as a figure
     q = re.sub(r"(10|9|7|5|3|1)1[½/]", r"\1½", q.replace("11½", "1½").replace("11/", "1½")); m = re.findall(r"(\d+)'?-?(\d+½?|)", q)[:2]; return ' × '.join("%s'-%s\"" % (a, b or '0') for a, b in m)
-def look(im, l, wl, col, O, R, who, top, cells, skip):
+def look(im, l, cen, wl, col, O, R, who, top, cells, skip):
     o = (im * .55 + 110).clip(0, 255).astype(np.uint8); rnd = np.random.RandomState(3)
+    T = np.zeros((l.max() + 1, 3), np.float32); on = np.zeros(l.max() + 1, bool)
     for i in cells:
-        if i in skip: continue
-        o[l == i] = (o[l == i] * .6 + rnd.randint(60, 255, 3) * .4).astype(np.uint8)
+        if i not in skip: T[i] = rnd.randint(60, 255, 3); on[i] = True
+    k = on[l]; o[k] = (o[k] * .6 + T[l[k]] * .4).astype(np.uint8)
     o[wl > 0] = (60, 60, 60); o[col > 0] = (0, 0, 0); C_ = dict(win=(255, 90, 0), door=(0, 0, 255), entry=(220, 0, 220), open=(0, 190, 0), vent=(150, 150, 0), glaze=(255, 200, 0), rail=(0, 200, 255))
     for q in O:
         cv2.polylines(o, [np.array(q['p']).round().astype(np.int32)], False, C_[q['k']], 14)
     for i in cells:
         if i in skip: continue
-        y, x = [int(v.mean()) for v in np.nonzero(l == i)]; cv2.putText(o, '%s %s' % (who.get(top(i), '?'), R[i]['type']), (x - 90, y), 0, 1.3, (0, 0, 120), 4)
+        y, x = [int(v) for v in cen[i][::-1]]; cv2.putText(o, '%s %s' % (who.get(top(i), '?'), R[i]['type']), (x - 90, y), 0, 1.3, (0, 0, 120), 4)
     cv2.imwrite('/tmp/souk-work/look_%s.png' % FL, o)
 def main(d):
     im, mpp, off = load(d); FALSE_, PLAIN_, THICK_, SHAFT = to(FALSE) if FALSE else [], to(PLAIN) if PLAIN else [], [to(p) for p in THICK], [to(p) for p in LIFT]; MORE_ = [(to(p), k) for p, k in MORE]; wl = plans.walls(im); col, _ = plans.columns(im); w = ((wl | col) > 0).astype(np.uint8); H, W = wl.shape
@@ -154,9 +156,10 @@ def main(d):
     for i in cells:
         if i == OUTS: continue
         q = plans.rings((l == i).astype(np.uint8), 2.2, 300); q = max(q, key=lambda a: cv2.contourArea(a[0].astype(np.int32))); r = R.get(i, dict(type='hall' if i == HALL else 'yard', dims=[], wing=False)); res['rooms'].append(dict(id=i, unit=who.get(top(i), 0), type=r['type'], dims=r['dims'], a=34.7 if r['wing'] else 0, area=round(float(st[i, 4] * mpp * mpp), 2), poly=[w2m(snap(a, mpp)) for a in q]))
+    for r in res['rooms']: r['type'], r['dims'] = SAYS.get((r['unit'], r['type']), (r['type'], r['dims']))
     json.dump(res, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rooms%s.json' % FL), 'w'), separators=(',', ':'))
     print('weak swings', [(o['s'], np.round(np.mean(o['p'], 0), 1).tolist()) for o in res['open'] if 's' in o and o['s'][2] < .5])
     for u in sorted({q[0] for q in seeds}): print(u, [(r['type'], r['area'], r['dims']) for r in res['rooms'] if r['unit'] == u])
-    if '--look' in sys.argv: look(im, l, wl, col, O, R, who, top, cells, (OUTS, HALL, YARD))
+    if '--look' in sys.argv: look(im, l, cen, wl, col, O, R, who, top, cells, (OUTS, HALL, YARD))
     print('left over', [(r['type'], r['id'], r['area']) for r in res['rooms'] if not r['unit'] and r['type'] != 'duct'], {k: sum(o['k'] == k for o in res['open']) for k in ('entry', 'door', 'open', 'win', 'vent', 'glaze', 'rail')})
 if __name__ == '__main__': main(sys.argv[1])

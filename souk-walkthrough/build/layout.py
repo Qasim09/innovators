@@ -58,6 +58,7 @@ class Room:
         return out
     def foot(s, rz, x, y, w, d, f=0): p = np.array([[-w / 2, 0], [w / 2, 0], [w / 2, -d - f], [-w / 2, -d - f]]); return rot2(p, rz) + (x, y)
     def put(s, kind, sizes, clear, score, glass=False, back=.94, tries=60, air=False, n=14, rzs=(0, 90, 180, 270), **extra):
+        if kind in FIX[FL].get('skip', {}).get(s.U.n, ()): return None
         for sz in sizes:
             w, d = sz[:2]; c = s.spots(w, d, clear, glass, back, rzs, air=air)
             if not c: continue
@@ -160,7 +161,7 @@ class Unit:
             q = s.L(o['p']); u = q[-1] - q[0]; u = u / np.hypot(*u); m = np.mean(o['p'], 0); s.open.append(dict(o, q=q, n=[u[1], -u[0]], bal=o['k'] == 'win' and any(b.distance(Point(*(o['p'][len(o['p']) // 2] if len(o['p']) > 2 else m))) < .35 for b in bl)))
     def type(s, i): return next((r['type'] for r in s.rs if r['id'] == i), '')
     def go(s):
-        T = dict(nook='dress') if s.n in FIX[FL]['dress'] else {}; out = []; s.rooms = []
+        T = dict(nook='dress') if s.n in FIX[FL]['dress'] else dict(nook='kitchen') if s.n in FIX[FL].get('cook', ()) else {}; out = []; s.rooms = []
         for r in s.rs: r['type'] = T.get(r['type'], r['type'])
         studio = not any(r['type'] == 'lounge' for r in s.rs)
         for r in s.rs:
@@ -235,4 +236,5 @@ def draw(U):
 if __name__ == '__main__':
     D = json.load(open(HERE + '/rooms%s.json' % FL)); al = sorted({r['unit'] for r in D['rooms']} - {0}); ns = [int(a) for a in sys.argv[1:] if a.isdigit()] or al; os.makedirs('/tmp/souk-work/r' + FL, exist_ok=True)
     with Pool(4) as p: r = p.map(one, [(n, D) for n in ns], chunksize=1)
+    if '--save' in sys.argv: old = json.load(open(HERE + '/layout%s.json' % FL))['units']; new = {u['n']: u for u in r}; r = [new.get(u['n'], u) for u in old]; ns = al       # redo only the units named
     if len(ns) == len(al): json.dump(dict(units=r), open(HERE + '/layout%s.json' % FL, 'w'), separators=(',', ':'), default=float)
