@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The Souk 3D Walkthrough</title>
-<meta name="claude:search" content="Interactive 3D walkthrough of The Souk, a mixed-use tower beside Mumtaz City, Islamabad West. Orbit the building at dusk, pick a floor, fly into a 2 bed, 1 bed or studio apartment, see it as a roofless floor plan, then walk from room to room.">
+<meta name="claude:search" content="Interactive 3D walkthrough of The Souk, a mixed-use tower beside Mumtaz City, Islamabad West. Orbit the building at dusk, pick a floor, see its real floor plan in 3D or 2D, step inside a show home, then walk from room to room.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Walk through The Souk in 3D: the tower, its floors and its apartments.">
 <meta name="theme-color" content="#0a2420">
@@ -14,6 +14,7 @@
 <body data-view="load">
 <canvas id="gl" tabindex="0" aria-label="3D view of The Souk. Drag to look around."></canvas>
 <div id="labels" aria-hidden="true"></div>
+<div id="marks" aria-hidden="true"></div>
 <div id="veil"></div>
 
 <header>
@@ -27,6 +28,7 @@
 </section>
 <nav id="floors" class="ui" aria-label="Floors"></nav>
 <div id="tip" role="status"></div>
+<button id="above" class="ui">View from above</button>
 <p id="hint" class="ui"></p>
 
 <aside id="panel" aria-live="polite"></aside>

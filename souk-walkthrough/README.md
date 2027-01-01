@@ -1,7 +1,8 @@
 # The Souk: 3D walkthrough
 
-An interactive website model of The Souk. Visitors turn the tower at dusk, choose a floor, fly in through the window,
-see the home as a roofless floor plan, then walk from room to room.
+An interactive website model of The Souk. Visitors turn the tower at dusk on its real plot, choose a floor, and the building opens
+at that level to show the architect's V7 floor plan in 3D or flat 2D. They pick an apartment or shop for its number and area,
+then step inside a show home and walk from room to room.
 
 Open `index.html` (double-click works, no server needed) or put this folder on the website.
 
@@ -16,12 +17,12 @@ Upload the whole folder except `build/`, for example to `/walkthrough/`, then ei
 
 WordPress / Elementor: upload the folder to the site root over FTP or the hosting file manager, then paste the iframe code into an HTML widget.
 
-Links can open a floor, home or room directly: `index.html?floor=4&unit=bed2&room=kitchen`
-(floors `R 8 7 6 5 4 3 2 1 M G`, homes `bed2 bed1 studio`, rooms `living kitchen bed1 bed2 bath1 bath2 balcony`).
+Links can open a floor directly: `index.html?floor=3` (floors `R 8 7 6 5 4 3 2 1 M G LG B1 B2`), or go straight into a show home
+and room: `index.html?floor=4&unit=bed2&room=kitchen` (homes `bed2 bed1 studio`, rooms `living kitchen bed1 bed2 bath1 bath2 balcony`).
 
 ## Change text, links and floors
 
-Edit `config.js`: the "Book a visit" and "Ask about this home" links, floor names and descriptions, areas, and which homes open on which floor.
+Edit `config.js`: the "Book a visit" and "Ask about this home" links, floor names and descriptions, apartment numbers, types and areas. Shop numbers and areas sit in `data/f_g.js`, `f_m.js` and `f_1.js` and come from `build/units.json`.
 
 ## What is in the folder
 
@@ -29,26 +30,33 @@ Edit `config.js`: the "Book a visit" and "Ask about this home" links, floor name
 | --- | --- |
 | `index.html`, `style.css`, `viewer.js`, `config.js` | The page. Plain files, nothing to compile |
 | `vendor/three.bundle.js` | three.js 0.188.0 (MIT) |
-| `data/` | 3D models, baked light and textures |
+| `data/` | 3D models, baked light, textures, and one `f_*.js` per floor plan sheet |
 | `img/` | Room thumbnails and project renders |
 | `build/` | Scripts that generate `data/`. Only needed to change the 3D model |
 
 ## Rebuild the models
 
-Needs Python with `bpy numpy scipy pillow`, and Node with Playwright for thumbnails and checks.
+Needs Python with `bpy numpy scipy pillow opencv-python-headless shapely mapbox_earcut`, and Node with Playwright for thumbnails and checks.
 
 ```sh
 cd build
 python sky.py && python textures.py && python city.py && python pack.py city
 ./bake_all.sh                # tower and three homes, about 25 minutes on 4 cores
+python plans.py <dir>        # floor plans; first: pdfimages -png The_Souk_Layout_Plans_V7.pdf <dir>/im
 ./thumbs.sh                  # room thumbnails
 node walktest.js             # walks between every pair of rooms and checks nobody passes through a wall
+node uitest.js               # uses the page like a visitor and counts the units on every floor
 ```
+
+`geo.py` holds the plot, road, fields and houses traced from a map view, and the turn that places the building on the plot.
 
 `apartment.py bed2 0 0 --meta` updates room names, cameras and the walkable floor without baking again (then run `pack.py bed2`).
 `tower.py` uses the Marcellus typeface for the sign if `marcellus.ttf` is in the work folder.
 
 ## Accuracy
 
-This is an artist's impression, built from the project renders and the apartment layout sheet (Studio 481, 1 Bed 678, 2 Bed 876 sq ft).
-The position of each home along the façade, the neighbourhood and the furniture are illustrative.
+This is an artist's impression. Floor plans, unit numbers and areas are read from the V7 layout sheets.
+The building's outline, courtyard and atrium follow those sheets; facades follow the project renders.
+The road, fields, walls and houses around the plot were traced from a map view, so positions are approximate and heights are estimated;
+land further out is invented. Show homes come from the apartment layout sheet (Studio 481, 1 Bed 678, 2 Bed 876 sq ft),
+so a numbered apartment can have a different layout. The glass roof over the atrium is an assumption.

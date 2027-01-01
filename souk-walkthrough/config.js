@@ -7,18 +7,28 @@ window.SOUK_CONFIG = {
     bed1:   { name: 'One Bed Apartment', short: '1 Bed', area: 678, line: 'The lounge opens straight onto the balcony, dining and kitchen sit behind it, and the bedroom has its own light and its own bath.' },
     studio: { name: 'Studio Apartment', short: 'Studio', area: 481, line: 'One bright room for living and sleeping, with a separate kitchen, a full bath and a balcony.' }
   },
-  /* top to bottom. y0,y1 = height in metres on the tower; homes = apartments that open in 3D; count = how many of each on that floor (leave out if not final) */
+  /* unit number: [type, sq ft, terrace sq ft], as printed on the V7 floor plan sheets. Shop numbers and areas are in data/f_g.js, f_m.js and f_1.js */
+  units: {
+    '34': { 1: ['bed2', 989], 2: ['studio', 415], 3: ['bed2', 1071], 4: ['bed2', 1184], 5: ['studio', 533], 6: ['studio', 698], 7: ['bed2', 973], 8: ['bed2', 1020], 9: ['studio', 499], 10: ['bed1', 741], 11: ['bed2', 1132], 12: ['bed2', 1017], 13: ['bed2', 1371], 14: ['bed2', 1092], 15: ['bed2', 1297], 16: ['bed2', 1359], 17: ['bed2', 1086], 18: ['bed2', 931], 19: ['bed1', 668], 20: ['bed1', 739], 21: ['bed2', 932], 22: ['bed2', 1085] },
+    '5': { 1: ['studio', 310.5], 2: ['studio', 301], 3: ['studio', 250], 4: ['studio', 250], 5: ['studio', 263.5], 6: ['studio', 254.5], 7: ['studio', 237], 8: ['studio', 294], 9: ['studio', 388.5], 10: ['studio', 242], 11: ['studio', 260], 12: ['studio', 283], 13: ['studio', 321], 14: ['studio', 370], 15: ['studio', 327], 16: ['studio', 330.5], 17: ['studio', 388], 18: ['studio', 332], 19: ['studio', 310.5], 20: ['studio', 318], 21: ['studio', 425], 22: ['studio', 291], 23: ['studio', 369], 24: ['studio', 258], 25: ['studio', 252], 26: ['studio', 292], 27: ['studio', 247], 28: ['studio', 265], 29: ['studio', 386], 30: ['studio', 356], 31: ['studio', 302], 32: ['studio', 275], 33: ['studio', 325], 34: ['studio', 301], 35: ['studio', 433], 36: ['studio', 322], 37: ['studio', 398], 38: ['studio', 287], 39: ['studio', 223], 40: ['studio', 477], 41: ['studio', 215], 42: ['studio', 258.5], 43: ['studio', 251.5], 44: ['studio', 318], 45: ['studio', 365], 46: ['studio', 454], 47: ['studio', 319.5] },
+    '67': { 1: ['bed1', 740], 2: ['bed1', 664], 3: ['bed1', 794], 4: ['bed1', 708], 5: ['bed1', 868], 6: ['studio', 533], 7: ['studio', 698], 8: ['bed1', 709], 9: ['bed1', 706], 10: ['studio', 451], 11: ['studio', 406], 12: ['studio', 499], 13: ['bed1', 741], 14: ['bed1', 785], 15: ['bed1', 746], 16: ['bed1', 808], 17: ['studio', 542], 18: ['studio', 583], 19: ['bed1', 847], 20: ['studio', 477], 21: ['studio', 441], 22: ['bed1', 919], 23: ['bed1', 785], 24: ['bed1', 703], 25: ['bed1', 670], 26: ['bed1', 739], 27: ['bed1', 668], 28: ['bed1', 666], 29: ['bed1', 703], 30: ['bed1', 782], 31: ['bed1', 912], 32: ['bed1', 952] },
+    '8': { 1: ['bed2', 1014, 943], 2: ['bed2', 895.5, 906], 3: ['bed2', 738, 675], 4: ['bed2', 857, 743], 5: ['bed2', 1157, 1078], 6: ['bed2', 933.5, 340] }
+  },
+  /* top to bottom. y0,y1 = height in metres on the tower; plan = which floor plan sheet it shows (data/f_<plan>.js); homes = show homes that open from a direct link */
   floors: [
     { id: 'R',  tag: 'R',  name: 'Rooftop',      title: 'Sky Garden', y0: 35.9, y1: 40.2, img: 'img/aerial.jpg', text: 'An open-air garden above the city, with a sky lounge, an infinity pool, an event lawn and private cabanas.', list: ['Infinity pool and sun deck', 'Sky lounge and restaurant', 'Event lawn', 'Open-air screen', 'BBQ pods and cabanas'] },
-    { id: '8',  tag: '8',  name: '8th Floor',    title: 'Penthouses & The Souk Club', y0: 32.4, y1: 35.9, img: 'img/club.jpg', text: 'Six penthouses share this level with the members’ club.', list: ['The Majlis', 'Wellness Centre and Hammam', 'The Arcade', 'The Boardroom', 'The Café', 'The Hall'] },
-    { id: '7',  tag: '7',  name: '7th Floor',    title: 'Sky Residences', count: { bed1: 23, studio: 9 }, y0: 28.9, y1: 32.4, homes: ['bed1', 'studio'] },
-    { id: '6',  tag: '6',  name: '6th Floor',    title: 'Sky Residences', count: { bed1: 23, studio: 9 }, y0: 25.4, y1: 28.9, homes: ['bed1', 'studio'] },
-    { id: '5',  tag: '5',  name: '5th Floor',    title: 'Service Apartments', y0: 21.9, y1: 25.4, homes: ['bed1', 'studio'] },
-    { id: '4',  tag: '4',  name: '4th Floor',    title: 'Courtyard Residences', count: { bed2: 15, bed1: 3, studio: 4 }, y0: 18.4, y1: 21.9, homes: ['bed2', 'bed1', 'studio'] },
-    { id: '3',  tag: '3',  name: '3rd Floor',    title: 'Courtyard Residences', count: { bed2: 15, bed1: 3, studio: 4 }, y0: 14.9, y1: 18.4, homes: ['bed2', 'bed1', 'studio'] },
-    { id: '2',  tag: '2',  name: '2nd Floor',    title: 'Food Court & Kids’ Play', y0: 11.4, y1: 14.9, img: 'img/foodcourt.jpg', text: 'Dining for the whole family around the atrium, with a children’s play area on the same level.', list: ['Food court', 'Kids’ play area', 'Atrium views'] },
-    { id: '1',  tag: '1',  name: '1st Floor',    title: 'Retail', y0: 8.2, y1: 11.4, img: 'img/atrium.jpg', text: 'Shops arranged around the central atrium.', list: ['104 shops'] },
-    { id: 'M',  tag: 'M',  name: 'Mezzanine',    title: 'Retail', y0: 4, y1: 8.2, img: 'img/atrium.jpg', text: 'A second gallery of shops overlooking the ground floor.', list: ['104 shops'] },
-    { id: 'G',  tag: 'G',  name: 'Ground Floor', title: 'Grand Retail Arcade', y0: 0, y1: 4, img: 'img/street.jpg', text: 'Shopfronts and café terraces facing the garden.', list: ['86 shops', 'Café terraces', 'Garden and water features'] }
+    { id: '8',  tag: '8',  name: '8th Floor',    title: 'Penthouses', penthouse: true, y0: 32.4, y1: 35.9, plan: '8', homes: ['bed2'], text: 'Six two bed penthouses with their own terraces around the open courtyard, and a canopied event terrace of 5,517 sq ft.' },
+    { id: '7',  tag: '7',  name: '7th Floor',    title: 'Sky Residences', y0: 28.9, y1: 32.4, plan: '67', homes: ['bed1', 'studio'] },
+    { id: '6',  tag: '6',  name: '6th Floor',    title: 'Sky Residences', y0: 25.4, y1: 28.9, plan: '67', homes: ['bed1', 'studio'] },
+    { id: '5',  tag: '5',  name: '5th Floor',    title: 'Service Apartments', y0: 21.9, y1: 25.4, plan: '5', homes: ['studio'] },
+    { id: '4',  tag: '4',  name: '4th Floor',    title: 'Courtyard Residences', y0: 18.4, y1: 21.9, plan: '34', homes: ['bed2', 'bed1', 'studio'] },
+    { id: '3',  tag: '3',  name: '3rd Floor',    title: 'Courtyard Residences', y0: 14.9, y1: 18.4, plan: '34', homes: ['bed2', 'bed1', 'studio'], text: 'The open courtyard starts here, 81 by 44 feet, and rises to the sky.' },
+    { id: '2',  tag: '2',  name: '2nd Floor',    title: 'Food Court & Kids’ Play', y0: 11.4, y1: 14.9, plan: '2', text: 'Dining, play and fitness around the atrium.', list: ['Food stalls, 10 by 15 feet each', 'Sitting area around the atrium', 'Kids’ play area, 98 by 43 feet', 'Gym, 5,160 sq ft', 'Prayer area'] },
+    { id: '1',  tag: '1',  name: '1st Floor',    title: 'Retail', y0: 8.2, y1: 11.4, plan: '1' },
+    { id: 'M',  tag: 'M',  name: 'Mezzanine',    title: 'Retail', y0: 4, y1: 8.2, plan: 'm' },
+    { id: 'G',  tag: 'G',  name: 'Ground Floor', title: 'Grand Retail Arcade', y0: 0, y1: 4, plan: 'g', text: 'The main entrance and lobby face New Islamabad Airport Road.' },
+    { id: 'LG', tag: 'LG', name: 'Lower Ground', title: 'Halls & Atrium', y0: -4, y1: 0, plan: 'lg', text: 'Open halls around the foot of the atrium.', list: ['Atrium, 54 by 28 feet', 'Covered area 21,090 sq ft', 'Steps down from the front'] },
+    { id: 'B1', tag: 'B1', name: 'Basement 1',   title: 'Parking', y0: -7.5, y1: -4, plan: 'b1', list: ['61 cars', 'Covered area 27,992 sq ft'] },
+    { id: 'B2', tag: 'B2', name: 'Basement 2',   title: 'Parking', y0: -11, y1: -7.5, plan: 'b2', list: ['70 cars', 'Covered area 27,992 sq ft'] }
   ]
 };

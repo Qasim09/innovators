@@ -21,13 +21,13 @@ class Buf:
 B = {k: Buf() for k in ('cbld', 'croof', 'cgreen', 'land', 'landfar')}; SH = []          # SH: what throws a shadow, (outline, height)
 W0 = np.array(srgb('#ebe5da')); tints = [W0, W0*.92, np.array(srgb('#ddd2bf')), np.array(srgb('#d8d2c6')), np.array(srgb('#cbb9a0')), np.array(srgb('#b9b2a6'))]
 def ccw(k): return k if Polygon(k).exterior.is_ccw else k[::-1]
-def block(k, h, t, win=True, parapet=True, shadow=True):
+def block(k, h, t, win=True, parapet=True, shadow=True, z0=-.3):
     k = ccw([tuple(map(float, p)) for p in k]); t = np.array(t); off = rnd.randrange(8)*3.2; b = B['cbld' if win else 'croof']
     if shadow: SH.append((k, h))
     for i in range(len(k)):
         a, c = k[i], k[(i+1) % len(k)]; L = math.dist(a, c)
         if L < .05: continue
-        n = ((c[1]-a[1])/L, -(c[0]-a[0])/L, 0); lo, hi = lit(n, .55, .75)*t, lit(n, 1)*t; b.quad([(*a, -.3), (*c, -.3), (*c, h), (*a, h)], n, [(off, 0), (off+L, 0), (off+L, h), (off, h)], [lo, lo, hi, hi])
+        n = ((c[1]-a[1])/L, -(c[0]-a[0])/L, 0); lo, hi = lit(n, .55, .75)*t, lit(n, 1)*t; b.quad([(*a, z0), (*c, z0), (*c, h), (*a, h)], n, [(off, 0), (off+L, 0), (off+L, h), (off, h)], [lo, lo, hi, hi])
     if len(k) == 4: B['croof'].quad([(*p, h) for p in k], (0, 0, 1), [(0, 0)]*4, [lit((0, 0, 1))*t*.8]*4)
     if parapet and len(k) == 4:
         c = np.mean(k, 0)
@@ -67,7 +67,9 @@ for i in range(n):        # rooflights along the long shed
 for P in geo.LOWWALL: strip(T(P), .35, 2.2, srgb('#a89f92'))
 for P in geo.WALL: strip(T(P), .28, 1.9, srgb('#b4a893'))
 for p in geo.POLES:
-    x, y = xy(p); block([(x-.11, y-.11), (x+.11, y-.11), (x+.11, y+.11), (x-.11, y+.11)], 8.6, srgb('#8d8780'), False, False); block([(x-.9, y-.06), (x+.9, y-.06), (x+.9, y+.06), (x-.9, y+.06)], 8.1, srgb('#5a5650'), False, False, False)
+    x, y = xy(p)
+    if Polygon(geo.PLOT).buffer(1).contains(Point(x, y)): continue
+    block([(x-.11, y-.11), (x+.11, y-.11), (x+.11, y+.11), (x-.11, y+.11)], 8.6, srgb('#8d8780'), False, False); block([(x-.9, y-.06), (x+.9, y-.06), (x+.9, y+.06), (x-.9, y+.06)], 8.1, srgb('#5a5650'), False, False, False, 7.95)
 def scatter(P, n):
     g = Polygon(P); a, b, c, d = g.bounds; o = []
     while len(o) < n:
