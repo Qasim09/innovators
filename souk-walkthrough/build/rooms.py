@@ -112,6 +112,7 @@ def main(d):
     O = openings(im, mpp, w); near = lambda o, L: any(math.hypot(np.mean([p[0] for p in o['p']]) - q[0], np.mean([p[1] for p in o['p']]) - q[1]) < 30 for q in L)
     O = [dict(o, k='open' if near(o, PLAIN_) else o['k']) for o in O if not near(o, FALSE_)] + [dict(p=p, t=13, k=k) for p, k in MORE_]
     for p in THICK_: cv2.fillPoly(wl, [np.array(p).round().astype(np.int32)], 1)
+    for p in FIX[FL].get('wipe', []): cv2.fillPoly(wl, [np.array(to(M(*p))).round().astype(np.int32)], 0)
     s = np.zeros_like(wl); sh = np.zeros_like(wl)
     for o in O: cv2.polylines(s, [np.array(o['p']).round().astype(np.int32)], False, 1, int(max(10, o['t'])))
     if FL != '34':        # an opening added by hand where the reader had taken the whole stretch for wall
@@ -156,7 +157,7 @@ def main(d):
     for i in cells:
         if i == OUTS: continue
         q = plans.rings((l == i).astype(np.uint8), 2.2, 300); q = max(q, key=lambda a: cv2.contourArea(a[0].astype(np.int32))); r = R.get(i, dict(type='hall' if i == HALL else 'yard', dims=[], wing=False)); res['rooms'].append(dict(id=i, unit=who.get(top(i), 0), type=r['type'], dims=r['dims'], a=34.7 if r['wing'] else 0, area=round(float(st[i, 4] * mpp * mpp), 2), poly=[w2m(snap(a, mpp)) for a in q]))
-    for r in res['rooms']: r['type'], r['dims'] = SAYS.get((r['unit'], r['type']), (r['type'], r['dims']))
+    for r in res['rooms']: r['type'], r['dims'] = SAYS.get((r['unit'], r['type'], round(r['area'])), SAYS.get((r['unit'], r['type']), (r['type'], r['dims'])))
     json.dump(res, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rooms%s.json' % FL), 'w'), separators=(',', ':'))
     print('weak swings', [(o['s'], np.round(np.mean(o['p'], 0), 1).tolist()) for o in res['open'] if 's' in o and o['s'][2] < .5])
     for u in sorted({q[0] for q in seeds}): print(u, [(r['type'], r['area'], r['dims']) for r in res['rooms'] if r['unit'] == u])

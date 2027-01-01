@@ -50,9 +50,9 @@ if KEY != '34':          # mirrors stand 3 cm clear of the tiles
             for i_ in r_['items']:
                 if i_['t'] == 'vanity': g_, p_ = rooms[r_['cell']]['g'], Point(i_['x'], i_['y']); s_ = .03-g_.exterior.distance(p_)*(1 if g_.contains(p_) else -1); a_ = math.radians(i_['rz']); i_['x'] += max(0, s_)*math.sin(a_); i_['y'] -= max(0, s_)*math.cos(a_)
 MY = [r for r in D['rooms'] if r['unit'] == N] if not ALL else []
-if KEY != '34' and not ALL and len(ARG) < 2: SIZE = int(np.clip(round(1536*math.sqrt(sum(rooms[r['id']]['g'].area for r in MY)/50)/64)*64, 960, 1536))          # smaller homes need a smaller light picture
+if KEY != '34' and not ALL and len(ARG) < 2: SIZE = 2048 if NOTE.get('terr') else int(np.clip(round(1536*math.sqrt(sum(rooms[r['id']]['g'].area for r in MY)/50)/64)*64, 960, 1536))          # smaller homes need a smaller light picture
 if not ALL:
-    a = unary_union([rooms[r['id']]['g'] for r in MY]).buffer(1.25).bounds; ORG = np.array([a[0], a[1]]); plan(); BOX = (a[2]-a[0], a[3]-a[1])
+    a = unary_union([rooms[r['id']]['g'] for r in MY]+([Polygon(W2(PX(*NOTE['terr'][N]['p']))).buffer(0)] if NOTE.get('terr') else [])).buffer(1.25).bounds; ORG = np.array([a[0], a[1]]); plan(); BOX = (a[2]-a[0], a[3]-a[1])
 H1, H2 = 2.12, 2.45
 def prism(mat, g, z0, z1, top=None, bottom=False, sides=True, holes=True):
     for p in polys(g):
@@ -171,6 +171,7 @@ def balcony(u):
         cu = g.centroid; spots.append((cu.x, cu.y, H-.2, 12, 0))
     return out
 # ---------- rooms: floors, ceilings with a lit edge, spots
+if NOTE.get('terr'): M.update(grass=('#5b7038',0), pool=('#3d8f98',0), wood_c=('#b0906e',0)); exec(open(HERE+'/terrace.py').read())
 def inset(g, d): return g.buffer(-d, join_style=2)
 def ceiling(r, name):
     g = r['g']; big = r['type'] in ('bed', 'lounge', 'hall') and not inset(g, 1.0).is_empty; w = .42; drop = .17; z = H-drop

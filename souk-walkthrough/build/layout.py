@@ -22,7 +22,7 @@ class Room:
             if o['k'] == 'vent': s.solid |= s.fill([np.array([a - n * t, b - n * t, b + n * t, a + n * t])]); continue
             if o['k'] == 'win':
                 s.glass |= s.fill([np.concatenate([q - n * t, (q + n * t)[::-1]])]); s.wins.append(dict(a=a, b=b, m=m, n=n, L=L, bal=o['bal'])); s.keep |= s.fill([np.concatenate([q - n * t, (q + n * (.40 if o['bal'] else .12))[::-1]])]); continue
-            s.doors.append(dict(a=a, b=b, m=m, n=n, L=L, k=o['k'])); dp = .9 if o['k'] == 'entry' else .30 if s.type == 'kitchen' and r['area'] < 3.1 else .66 if o['k'] != 'open' else .70; s.keep |= s.fill([np.array([a - n * .1, b - n * .1, b + n * dp, a + n * dp])])
+            s.doors.append(dict(a=a, b=b, m=m, n=n, L=L, k=o['k'])); dp = .9 if o['k'] == 'entry' else .12 if s.type == 'dress' and r['area'] < 1.6 else .30 if s.type == 'kitchen' and r['area'] < 3.1 else .66 if o['k'] != 'open' else .70; s.keep |= s.fill([np.array([a - n * .1, b - n * .1, b + n * dp, a + n * dp])])
             if 's' in o:        # the quarter the leaf sweeps, on whichever side it opens
                 h, sd, _ = o['s']; hp = [a, b][h]; d = (u if h == 0 else -u); nn = np.array(o['n']) * sd; t2 = np.radians(np.linspace(0, 90, 12)); s.keep |= s.fill([np.concatenate([[hp], hp + L * (np.cos(t2)[:, None] * d + np.sin(t2)[:, None] * nn)])])
         s.keep &= s.cell; s.occ = np.zeros_like(s.cell)
@@ -148,24 +148,27 @@ def bath(s):
     if not (w and v): print('   bath', s.U.n, s.id, [i['t'] for i in s.items])
     s.focus = np.array([v['x'], v['y']]) if v else m
 def dress(s):
+    if s.r['area'] < 1.6:       # a built-in cupboard
+        a = s.put('wardrobe', [(w, .5) for w in (1.1, 1.0, .9, .8, .7)], .2, lambda rz, x, y, w, d: w + .5 * near((x, y), s.doors[0]['m'])); s.focus = np.array([a['x'], a['y']]) if a else np.argwhere(s.free).mean(0)[::-1] * C + s.lo; return
     a = s.put('wardrobe', [(w, .55) for w in (2.4, 2.1, 1.8, 1.6, 1.4, 1.2, 1.0, .8)], .5, lambda rz, x, y, w, d: w); s.focus = np.array([a['x'], a['y']]) if a else np.argwhere(s.free).mean(0)[::-1] * C + s.lo
     if a: s.put('wardrobe', [(w, .55) for w in (1.5, 1.2, 1.0, .8)], .45, lambda rz, x, y, w, d: w, back=.9)
 class Unit:
-    def __init__(s, n, D):
-        s.n = n; s.D = D; s.rs = [r for r in D['rooms'] if r['unit'] == n]; s.a = -s.rs[0]['a']; s.L = lambda p: rot2(W2(p), -s.a); ids = {r['id'] for r in s.rs}
+    def __init__(s, n, D, a=None):       # a: turned for a room that stands at another angle than the first
+        s.n = n; s.D = D; s.rs = [r for r in D['rooms'] if r['unit'] == n]; s.a = -s.rs[0]['a'] if a is None else a; s.L = lambda p: rot2(W2(p), -s.a); ids = {r['id'] for r in s.rs}
         s.walls = [[s.L(r) for r in w] for w in D['walls']]; s.cols = [s.L(c) for c in D['cols']]; s.open = []
-        from shapely.geometry import LineString, Point
+        from shapely.geometry import LineString, Point, Polygon; from shapely.ops import unary_union
         bl = [LineString([px(q, D) for q in p]) for u, p in BAL if u == n]
+        tz = FIX[FL].get('terr', {}).get(n); tz = tz and Polygon([px(q, D) for q in S(*tz['p'])]).buffer(0).difference(unary_union([Polygon([px(q, D) for q in S(*g)]).buffer(.15) for g in (tz['pool'], *tz['duct'])]))        # a window becomes a way out where it opens on the terrace itself
         for o in D['open']:
             if not ids & set(o['r']): continue
-            q = s.L(o['p']); u = q[-1] - q[0]; u = u / np.hypot(*u); m = np.mean(o['p'], 0); s.open.append(dict(o, q=q, n=[u[1], -u[0]], bal=o['k'] == 'win' and any(b.distance(Point(*(o['p'][len(o['p']) // 2] if len(o['p']) > 2 else m))) < .35 for b in bl)))
+            q = s.L(o['p']); u = q[-1] - q[0]; u = u / np.hypot(*u); m = np.mean(o['p'], 0); e_ = np.array(o['p'][-1]) - o['p'][0]; e_ = np.array([-e_[1], e_[0]]) / max(np.hypot(*e_), .01); tb = tz is not None and o['k'] == 'win' and len(o['p']) == 2 and np.hypot(*(np.array(o['p'][1]) - o['p'][0])) > .95 and not any(r['id'] in o['r'] and r['type'] in ('bath', 'kitchen') for r in s.rs) and any(tz.contains(Point(m + e_ * g * .5)) for g in (-1, 1)); s.open.append(dict(o, q=q, n=[u[1], -u[0]], bal=tb or o['k'] == 'win' and any(b.distance(Point(*(o['p'][len(o['p']) // 2] if len(o['p']) > 2 else m))) < .35 for b in bl)))
     def type(s, i): return next((r['type'] for r in s.rs if r['id'] == i), '')
     def go(s):
-        T = dict(nook='dress') if s.n in FIX[FL]['dress'] else dict(nook='kitchen') if s.n in FIX[FL].get('cook', ()) else {}; out = []; s.rooms = []
+        T = dict(nook='dress') if s.n in FIX[FL]['dress'] else dict(nook='kitchen') if s.n in FIX[FL].get('cook', ()) else {}; out = []; s.rooms = []; s.other = {}
         for r in s.rs: r['type'] = T.get(r['type'], r['type'])
         studio = not any(r['type'] == 'lounge' for r in s.rs)
         for r in s.rs:
-            R = Room(s, r); R.kit = None; R.focus = None; L = [(q, next((i for i in o['r'] if i != r['id']), 0)) for q, o in zip(R.doors, [o for o in s.open if r['id'] in o['r'] and o['k'] not in ('win', 'vent')])]; R.links = lambda L=L: L; h = s.L(px((KIT[s.n][0] * 3.881, KIT[s.n][1] * 3.881), s.D)) if KIT.get(s.n) and (r['type'] == 'lounge' or studio) else None
+            V = s if -r['a'] == s.a else s.other.setdefault(-r['a'], None) or s.other.update({-r['a']: Unit(s.n, s.D, -r['a'])}) or s.other[-r['a']]; R = Room(V, r); R.kit = None; R.focus = None; L = [(q, next((i for i in o['r'] if i != r['id']), 0)) for q, o in zip(R.doors, [o for o in s.open if r['id'] in o['r'] and o['k'] not in ('win', 'vent')])]; R.links = lambda L=L: L; h = V.L(px((KIT[s.n][0] * 3.881, KIT[s.n][1] * 3.881), s.D)) if KIT.get(s.n) and (r['type'] == 'lounge' or studio) else None
             if r['type'] == 'bed':
                 if h is not None: kitchen(R, h, True)
                 R.focus = None; bedroom(R, studio)
@@ -211,13 +214,13 @@ def label_(R, U, beds):
         o = [U.type(o) for q, o in R.links()]; return 'Bath' if 'lounge' in o or not any(q.type == 'lounge' for q in U.rooms) else 'Ensuite Bath'
     return dict(lounge='Lounge', kitchen='Kitchen', dress='Dressing', nook='Entrance')[R.type]
 def one(a):
-    n, D = a; U = Unit(n, D).go(); beds = sorted([r for r in U.rooms if r.type == 'bed'], key=lambda r: -r.r['area']); g = lambda p: np.round(rot2(p, U.a), 3).tolist(); rooms = []; cnt = {}
+    n, D = a; U = Unit(n, D).go(); beds = sorted([r for r in U.rooms if r.type == 'bed'], key=lambda r: -r.r['area']); g = lambda p, a=None: np.round(rot2(p, U.a if a is None else a), 3).tolist(); rooms = []; cnt = {}
     od = dict(lounge=0, bed=1, kitchen=2, dress=3, bath=4, nook=5)
     for R in sorted(U.rooms, key=lambda r: (od[r.type], -r.r['area'])):
-        nm = label_(R, U, beds); its = []
-        for i in R.items: q = dict(i); q['x'], q['y'] = g([i['x'], i['y']]); q['rz'] = round(i['rz'] + U.a, 2); q['w'] = round(i['w'], 3); its.append(q)
+        nm = label_(R, U, beds); its = []; A = R.U.a
+        for i in R.items: q = dict(i); q['x'], q['y'] = g([i['x'], i['y']], A); q['rz'] = round(i['rz'] + A, 2); q['w'] = round(i['w'], 3); its.append(q)
         big = max(R.r['dims'], key=lambda t: np.prod([float(x.split("'")[0]) for x in t.split(' × ')]), default=''); cnt[R.type] = cnt.get(R.type, 0) + 1
-        rooms.append(dict(id=R.type + (str(cnt[R.type]) if cnt[R.type] > 1 else ''), cell=R.id, type=R.type, name=nm, dims=big, area=R.r['area'], cam=g(R.cam[0]), look=g(R.cam[1]), items=its, at=g(np.argwhere(R.free).mean(0)[::-1] * C + R.lo)))
+        rooms.append(dict(id=R.type + (str(cnt[R.type]) if cnt[R.type] > 1 else ''), cell=R.id, type=R.type, name=nm, dims=big, area=R.r['area'], cam=g(R.cam[0], A), look=g(R.cam[1], A), items=its, at=g(np.argwhere(R.free).mean(0)[::-1] * C + R.lo, A)))
     print(n, ' '.join('%s[%s]' % (r['name'], ','.join(i['t'] for i in r['items'])) for r in rooms), flush=True)
     if '--draw' in sys.argv: draw(U)
     return dict(n=n, a=U.a, rooms=rooms, open=[dict(p=np.round(W2(o['p']), 4).tolist(), t=o['t'], k=o['k'], r=o['r'], s=o.get('s'), bal=bool(o['bal'])) for o in U.open], bal=[np.round(W2([px(q, D) for q in p]), 3).tolist() for u, p in BAL if u == n])
@@ -227,7 +230,9 @@ def draw(U):
     for c in U.cols: cv2.fillPoly(o, f(c), (30, 30, 30))
     for q in U.open: cv2.polylines(o, f(q['q']), False, dict(win=(230, 120, 0), vent=(150, 150, 150), door=(0, 0, 230), entry=(200, 0, 200), open=(0, 180, 0)).get(q['k'], 0), 5)
     col = dict(bed=(190, 160, 120), sofa=(120, 190, 120), tv=(60, 60, 60), wardrobe=(90, 120, 170), counter=(140, 200, 230), fridge=(170, 170, 170), shower=(240, 220, 170), wc=(220, 200, 255), vanity=(200, 220, 160), dining=(120, 170, 240), plant=(60, 160, 60), armchair=(150, 210, 150), coffee=(100, 140, 100), rug=(235, 235, 220), dresser=(90, 120, 170))
+    f0 = f
     for R in U.rooms:
+        f = lambda p, d=R.U.a - U.a: f0(rot2(p, d))
         for i in sorted(R.items, key=lambda q: q['t'] != 'rug'):
             p = R.foot(i['rz'], i['x'], i['y'], i['w'], i['d']) if not i.get('free') else R.foot(i['rz'], *(np.array([i['x'], i['y']]) - face(i['rz']) * i['d'] / 2), i['w'], i['d']); cv2.fillPoly(o, f(p), col[i['t']]); cv2.polylines(o, f(p), True, (40, 40, 40), 1); m = f(p)[0].mean(0).astype(int); o2 = np.ascontiguousarray(o)
             e = f([(i['x'], i['y']), np.array([i['x'], i['y']]) + face(i['rz']) * .3])[0]; cv2.line(o, tuple(int(t) for t in e[0]), tuple(int(t) for t in e[1]), (0, 0, 0), 2)
