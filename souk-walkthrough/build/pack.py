@@ -21,11 +21,30 @@ def leafs(L):
     return L
 def old(u):            # --meta: keep the light already packed, only rooms and cameras changed
     import gzip, re, json; b = gzip.decompress(base64.b64decode(re.search(r'"([A-Za-z0-9+/=]{100,})"', open(f'{OUT}/data/{u}.js').read()).group(1))); n = int.from_bytes(b[:4], 'little'); return json.loads(b[4:4+n])['meta']['scale']
+def twins(L):           # two upright panels in exactly the same plane flicker against each other: keep the larger one
+    gone = 0
+    for m in L:
+        T = m['a'][:, :3][m['idx'].reshape(-1, 3)]; n = np.cross(T[:, 1]-T[:, 0], T[:, 2]-T[:, 0]); ar = np.linalg.norm(n, axis=1)/2; n = n/np.maximum(ar[:, None]*2, 1e-9); ok = (ar > 1.5) & (np.abs(n[:, 1]) < .1) & (np.abs(n).max(1) > .9999)
+        lo, hi = T.min(1).round(3), T.max(1).round(3); w = np.sort(hi-lo, axis=1); half = ok & (np.abs(w[:, 1]*w[:, 2]/2-ar) < .01*ar); J = np.flatnonzero(half); key = np.concatenate([n.round(), lo, hi], 1).round(3); drop = np.zeros(len(T), bool); full = {}
+        for i in J: full.setdefault(tuple(key[i]), []).append(i)
+        Q = [(k, v) for k, v in full.items() if len(v) == 2]
+        for k, v in Q:
+            a = np.array(k)
+            for k2, v2 in Q:
+                b = np.array(k2)
+                if k != k2 and (a[:3] == b[:3]).all() and (b[3:6] <= a[3:6]+.002).all() and (b[6:] >= a[6:]-.002).all(): 
+                    drop[v] = True; print('  twin panel', m['mat'], a[3:], 'inside', b[3:]); ax = int(np.argmax((b[6:]-b[3:6])-(a[6:]-a[3:6])))       # the shared part baked dark: take its light from the free part
+                    V = np.unique(m['idx'].reshape(-1, 3)[v2]); x = m['a'][V, ax]; low = abs(a[3+ax]-b[3+ax]) < .01; end = b[3+ax] if low else b[6+ax]; at = (a[6+ax]+.12 if low else a[3+ax]-.12); A = np.c_[m['a'][V, :3], np.ones(len(V))]; F = np.linalg.lstsq(A, m['a'][V, 8:10], rcond=None)[0]
+                    for i in V[np.abs(x-end) < .01]: q = np.r_[m['a'][i, :3].astype(float), 1.]; q[ax] = at; m['a'][i, 8:10] = q@F
+                    break
+        m['idx'] = m['idx'].reshape(-1, 3)[~drop].ravel(); gone += drop.sum()
+    return L
 for u in [a for a in sys.argv[1:] if a[0] != '-']:
+    if '--meta' in sys.argv and u == 'tower': pack('tower', twins(pickle.load(open(f'{WORK}/tower.pkl', 'rb'))['main']), dict(scale=old('tower'))); continue
     if '--meta' in sys.argv: p = pickle.load(open(f'{WORK}/{u}.pkl', 'rb')); pack(u, p['main'], dict(p['meta'], scale=old(u))); continue
     if u == 'city': pack('city', pickle.load(open(WORK+'/city.pkl', 'rb')), dict(vs=VS), vcol=True, uv=False); continue
     z = np.load(f'{WORK}/{u}.npz'); p = pickle.load(open(f'{WORK}/{u}.pkl', 'rb'))
     if u == 'tower':
-        s1, s2 = light(z['lm'], 'tower', p['main']), light(z['ls'], 'site', p['site']); pack('tower', p['main'], dict(scale=s1)); pack('site', p['site'], dict(scale=s2)); pack('trees', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)
+        s1, s2 = light(z['lm'], 'tower', p['main']), light(z['ls'], 'site', p['site']); pack('tower', twins(p['main']), dict(scale=s1)); pack('site', p['site'], dict(scale=s2)); pack('trees', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)
     else:
         s = light(z['lm'], u, p['main'], q=90); pack(u, p['main'], dict(p['meta'], scale=s)); pack(u+'_leaf', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)
