@@ -32,7 +32,7 @@ M = dict(wall=('#e6e0d6',0), accent=('#b7a48c',0), ceil=('#efe9df',0), cap=('#1d
   blackm=('#1b1a19',0), brass=('#b98d4f',0), chrome=('#b9b9b9',0), steel=('#8f9091',0), tv=('#0c0c0d',0), sinkd=('#4c4c4c',0), mirror=('#c9cdcd',0), ceramic=('#efece6',0), white=('#ece7de',0), rattan=('#a87b4e',0),
   soil=('#2f241b',0), leaf=('#4a6b34',0), leafstem=('#5a6236',0), glassw=('#ffffff',0), glasst=('#ffffff',0),
   cove=('#ffe0bd',15), lampglow=('#ffcf96',26), spot=('#ffe6c4',30), cove_c=('#ffe0bd',14), ceil2=('#efe9df',0), brass_c=('#b98d4f',0), blackm_c=('#1b1a19',0), lampglow_c=('#ffcf96',26))
-H = 2.85; BD = .92; k = Kit(M); spots = []; tagger = [0]
+H = NOTE.get('H', 2.85); BD = .92; k = Kit(M); spots = []; tagger = [0]
 # ---------- the drawing, in viewer metres (x, y = -z); an apartment is turned so its walls run with the axes
 ANG = 0 if ALL else L34[N]['a']; ca, sa = math.cos(math.radians(-ANG)), math.sin(math.radians(-ANG)); ORG = np.zeros(2)
 def turn(p): p = np.asarray(p, float); return np.stack([p[..., 0]*ca-p[..., 1]*sa, p[..., 0]*sa+p[..., 1]*ca], -1)-ORG
@@ -364,4 +364,4 @@ def finish(name, meta, free, x0, y0, C):
 OUT_ = lambda c, n: 1
 ctx = None
 reset(WORK+'/sky.exr', 1.15, SPP); bpy.context.scene.cycles.sample_clamp_indirect = 2.5; import lib; lib.BOUNCE = .5 if ALL else 1
-exec(open(HERE+('/floor34_all.py' if ALL else '/floor34_one.py')).read())
+exec(open(HERE+('/shops.py' if NOTE.get('shops') else '/floor34_all.py' if ALL else '/floor34_one.py')).read())
