@@ -18,7 +18,10 @@ def leafs(L):
     for m in L:         # drop what these unlit materials never read, then merge equal corners
         a = m['a']; a[:, 10:13] /= VS; a[:, 3:10] = 0; m['a'], inv = np.unique(a, axis=0, return_inverse=True); m['idx'] = inv.ravel()[m['idx']].astype(np.uint32)
     return L
+def old(u):            # --meta: keep the light already packed, only rooms and cameras changed
+    import gzip, re, json; b = gzip.decompress(base64.b64decode(re.search(r'"([A-Za-z0-9+/=]{100,})"', open(f'{OUT}/data/{u}.js').read()).group(1))); n = int.from_bytes(b[:4], 'little'); return json.loads(b[4:4+n])['meta']['scale']
 for u in [a for a in sys.argv[1:] if a[0] != '-']:
+    if '--meta' in sys.argv: p = pickle.load(open(f'{WORK}/{u}.pkl', 'rb')); pack(u, p['main'], dict(p['meta'], scale=old(u))); continue
     if u == 'city': pack('city', pickle.load(open(WORK+'/city.pkl', 'rb')), dict(vs=VS), vcol=True, uv=False); continue
     z = np.load(f'{WORK}/{u}.npz'); p = pickle.load(open(f'{WORK}/{u}.pkl', 'rb'))
     if u == 'tower':
