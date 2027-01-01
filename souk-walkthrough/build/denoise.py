@@ -28,16 +28,33 @@ def flats(P, N, C, I):
     for g in np.flatnonzero(cnt > 250):
         t = order[start[g]:start[g+1]]; p = P[t]; n = N[t[0]]; a = np.cross(n, [0, 1, 0] if abs(n[1]) < .9 else [1, 0, 0]); a /= np.linalg.norm(a); b = np.cross(n, a); q2 = np.stack([p@a, p@b], 1); lo = q2.min(0); ext = np.ptp(q2, axis=0)
         if ext.min() < .10: continue
+        if WIDE > .2 and abs(n[1]) < .5 and (ext.min() < .62 or (ext.min() < 1.5 and bent(n))): continue        # strips of a curved wall are blended into each other below
         tree = cKDTree(q2); d, _ = tree.query(q2[::max(1, len(q2)//4000)], k=2, workers=-1); h = float(np.clip(np.median(d[:, 1]), .006, .08)); w, hh = (np.ceil(ext/h).astype(int)+17)
         if w*hh > 9e6: continue
-        X, Y = np.meshgrid((np.arange(w)-8)*h+lo[0], (np.arange(hh)-8)*h+lo[1]); _, j = tree.query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1); at = (q2-lo)/h+8; res = 0
+        X, Y = np.meshgrid((np.arange(w)-8)*h+lo[0], (np.arange(hh)-8)*h+lo[1]); near, j = tree.query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1); real = near.reshape(hh, w) < h*.9; at = (q2-lo)/h+8; res = 0
         for src, soft in ((C, 0), (I, .05)):
-            im = clean(src[t][j].reshape(hh, w, 3))
-            if soft: im = gaussian_filter(im, (soft/h, soft/h, 0), mode='nearest')
+            pic = src[t][j].reshape(hh, w, 3)
+            if WIDE:        # lone bright samples would be left over as sparkles
+                for _ in range(2): v = pic.mean(-1); pic = pic*np.minimum(1, (3.5*gaussian_filter(v, 2.5)+.01)/np.maximum(v, 1e-5))[..., None]
+            im = clean(pic)
+            if soft and not WIDE: im = gaussian_filter(im, (soft/h, soft/h, 0), mode='nearest')
+            elif WIDE and soft: im = spread(im, real, WIDE/h)
+            elif WIDE:      # lamps: soft areas are evened out, real shadow edges stay
+                lo_ = spread(im, real, max(WIDE*.55/h, .8)); m0, m1 = im.mean(-1), lo_.mean(-1); e = gaussian_filter(np.abs(m0-m1), 1.6)/(m1+.04); raw = pic.mean(-1); far = max(WIDE*.55/h, .8); grain = np.sqrt(np.maximum(gaussian_filter(raw**2, far)-gaussian_filter(raw, far)**2, 0))/(m1+.04)*.34; k = np.clip((e-.14-grain)/.22, 0, 1)[..., None]; im = lo_*(1-k)+im*k
             res = res+np.stack([map_coordinates(im[..., c], [at[:, 1], at[:, 0]], order=1, mode='nearest') for c in range(3)], 1)
         out[t] = res; done[t] = True
     print('  flat surfaces', round(done.mean(), 2), 'of the texels'); return out, done
 LM = True
+WIDE = 0           # metres; for coarse maps: bounced light is spread this far along a surface, but never past its edge into the next room
+bent = lambda N: np.minimum(np.abs(N[..., 0]), np.abs(N[..., 2])) > .06       # not square to the building: part of a curve
+def spread(im, real, s):
+    from scipy.ndimage import gaussian_filter, label
+    lab, n = label(real); out = im.copy()
+    from scipy.ndimage import find_objects
+    for i, box in enumerate(find_objects(lab), 1):
+        m = (lab[box] == i); w = gaussian_filter(m.astype(np.float32), s, mode='constant'); a = np.stack([gaussian_filter(im[box][..., c]*m, s, mode='constant') for c in range(3)], -1)/np.maximum(w, 1e-4)[..., None]
+        out[box] = np.where(m[..., None], a, out[box])
+    return out
 def smooth(six, meshes):
     rgb, ind = six[..., :3], six[..., 3:]; size = rgb.shape[0]; pos, nor, hit, fac = raster(meshes, size); hit &= six.sum(-1) > 0; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)
     Cl, done = flats(P, fac[hit], rgb[hit].astype(np.float32), ind[hit].astype(np.float32)); full_ = hit.copy(); rest = hit.copy(); rest[hit] = ~done; out = rgb.copy(); out[hit] = Cl
@@ -57,5 +74,10 @@ def smooth(six, meshes):
         return X
     def coarse(X, share, k, sig, edge): s = rng.random(n) < share; g = lum(X); return run(cKDTree(key[s]), key[s], X[s], g, g[s], k, sig, edge=edge)
     C = calm(C, 40, 6); g = lum(run(full, key, C, None, None, 56, .8)); A = run(full, key, C, g, g, 90, .85, edge=.6); A = coarse(A, .2, 60, .85, .38); A = coarse(A, .06, 28, .85, .22)
-    B = calm(ind[hit].astype(np.float32), 40, 4); B = run(full, key, B, None, None, 48, .8); B = coarse(B, .16, 60, .8, .6); B = coarse(B, .03, 40, .75, .35); A = A+B
+    B = calm(ind[hit].astype(np.float32), 40, 4); B = run(full, key, B, None, None, 48, .8); B = coarse(B, .16, 60, .8, .6); B = coarse(B, .03, 40, .75, .35); B = run(full, key, B, None, None, 160 if WIDE > .2 else 110, .8) if WIDE else B
+    if WIDE > .2:          # a curved wall is built of narrow strips: one even sweep of light across them
+        c = np.flatnonzero(bent(N) & (np.abs(N[:, 1]) < .3))
+        if len(c):
+            k2 = np.concatenate([P[c], N[c]*.06], 1).astype(np.float32); s = rng.random(len(c)) < .12; t = cKDTree(k2[s]); d, j = t.query(k2, k=60, workers=-1); w = np.exp(-(d/(d[:, -1:]*.6))**2); A[c] = (A[c][s][j]*w[..., None]).sum(1)/w.sum(1)[:, None]; print('  curved', len(c), 'texels')
+    A = A+B
     out[hit] = A; print('  smoothed', n, 'texels'); return out, full_
