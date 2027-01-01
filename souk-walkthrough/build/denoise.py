@@ -30,9 +30,13 @@ def flats(P, N, C, I):
         t = order[start[g]:start[g+1]]; p = P[t]; n = N[t[0]]; a = np.cross(n, [0, 1, 0] if abs(n[1]) < .9 else [1, 0, 0]); a /= np.linalg.norm(a); b = np.cross(n, a); q2 = np.stack([p@a, p@b], 1); lo = q2.min(0); ext = np.ptp(q2, axis=0)
         if ext.min() < .10: continue
         if far_ and abs(n[1]) < .5 and (ext.min() < .62 and len(t) > 250 or (ext.min() < 1.5 and (bent(n) or arc.query(p[::4])[0].min() < .10))): continue        # strips of a curved wall are blended into each other below
-        tree = cKDTree(q2); d, _ = tree.query(q2[::max(1, len(q2)//4000)], k=2, workers=-1); h = float(np.clip(np.median(d[:, 1]), .006, .6 if far_ else .08)); w, hh = (np.ceil(ext/h).astype(int)+17)
+        tree = cKDTree(q2); d, _ = tree.query(q2[::max(1, len(q2)//4000)], k=2, workers=-1); h = float(np.clip(np.median(d[:, 1]), .006, .6 if far_ else .08)); 
+        if len(t) < 250 and h < .12: continue
+        w, hh = (np.ceil(ext/h).astype(int)+17)
         if w*hh > 9e6: continue
-        X, Y = np.meshgrid((np.arange(w)-8)*h+lo[0], (np.arange(hh)-8)*h+lo[1]); near, j = tree.query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1); real = near.reshape(hh, w) < h*.9; at = (q2-lo)/h+8; res = 0
+        X, Y = np.meshgrid((np.arange(w)-8)*h+lo[0], (np.arange(hh)-8)*h+lo[1]); near, j = tree.query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1); real = near.reshape(hh, w) < h*.9; rough = None
+        if far_: sp = np.minimum(tree.query(q2, k=2, workers=-1)[0][:, 1], .5)[j].reshape(hh, w); real |= near.reshape(hh, w) < sp*.75; rough = real & (sp > .12)     # outside walls have far coarser light than the passages in the same plane
+        at = (q2-lo)/h+8; res = 0
         for src, soft in ((C, 0), (I, .05)):
             pic = src[t][j].reshape(hh, w, 3)
             if WIDE:        # lone bright samples would be left over as sparkles
@@ -42,6 +46,7 @@ def flats(P, N, C, I):
             elif WIDE and soft: im = spread(im, real, max(WIDE/h, 2.5))
             elif WIDE:      # lamps: soft areas are evened out, real shadow edges stay
                 lo_ = spread(im, real, max(WIDE*.55/h, 1.6 if far_ else .8)); m0, m1 = im.mean(-1), lo_.mean(-1); e = gaussian_filter(np.abs(m0-m1), 1.6)/(m1+.04); raw = pic.mean(-1); far = max(WIDE*.55/h, .8); grain = np.sqrt(np.maximum(gaussian_filter(raw**2, far)-gaussian_filter(raw, far)**2, 0))/(m1+.04)*.34; k = np.clip((e-.14-grain)/.22, 0, 1)[..., None]; im = lo_*(1-k)+im*k
+            if rough is not None and rough.any(): im = np.where(rough[..., None], spread(im, rough, .8/h), im)
             res = res+np.stack([map_coordinates(im[..., c], [at[:, 1], at[:, 0]], order=1, mode='nearest') for c in range(3)], 1)
         out[t] = res; done[t] = True
     print('  flat surfaces', round(done.mean(), 2), 'of the texels'); return out, done
