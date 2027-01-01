@@ -182,9 +182,20 @@ class Unit:
             elif r['type'] == 'bath': bath(R)
             elif r['type'] == 'dress': dress(R)
             if r['type'] in ('bed', 'lounge'): R.put('plant', [(.55, .55), (.45, .45)], 0, lambda rz, x, y, w, d: min(near((x, y), q['m']) for q in R.doors) * .2 - .5 * (near((x, y), R.wins[0]['m']) if R.wins else 0), glass=True, back=.8)
-            R.cam = R.view(); s.rooms.append(R)
+            R.cam = R.view(); pl = next((i for i in R.items if i['t'] == 'plant'), None)
+            if pl:
+                q = np.array([pl['x'], pl['y']]) + face(pl['rz']) * pl['d'] / 2
+                if seg(q, *R.cam) < .75 or near(q, R.cam[0]) < 1.5:       # not in front of the visitor
+                    R.items.remove(pl); R.occ &= ~R.fill([R.foot(pl['rz'], pl['x'], pl['y'], pl['w'], pl['d'])]); R.put('plant', [(.5, .5)], 0, lambda rz, x, y, w, d: -99 if seg((x, y), *R.cam) < .95 or near((x, y), R.cam[0]) < 1.7 else min(near((x, y), q['m']) for q in R.doors) * .2, glass=True, back=.8)
+            s.rooms.append(R)
         return s
+def seg(p, a, b): a, b, p = map(np.asarray, (a, b, p)); t = np.clip((p-a) @ (b-a) / max((b-a) @ (b-a), 1e-6), 0, 1); return near(p, a+(b-a)*t)
 def view(R):        # where to stand and where to look: the longest view across the room towards its main piece
+    c = np.argwhere(R.free).mean(0)[::-1] * C + R.lo
+    if R.type in ('bath', 'kitchen', 'dress') and R.doors:        # small rooms are best seen from the doorway
+        q = max(R.doors, key=lambda q: near(q['m'], c)); F = R.focus if R.focus is not None else c; F = np.asarray(F) * .45 + c * .55
+        if R.type == 'kitchen': it = next((i for i in R.items if i['t'] == 'counter'), None); F = np.array([it['x'], it['y']]) + face(it['rz']) * .3 if it else F; F = F * .6 + c * .4
+        return q['m'] + q['n'] * .10, q['m'] + (F - q['m']) * max(1, 1.3 / max(near(F, q['m']), .1))
     f = R.cell & ~R.col & ~R.occ; d = distance_transform_edt(np.pad(f, 1))[1:-1, 1:-1] * C; best = (-9, None); F = R.focus if R.focus is not None else np.argwhere(R.free).mean(0)[::-1] * C + R.lo; c = np.argwhere(R.free).mean(0)[::-1] * C + R.lo; F = F * .6 + c * .4
     need = .34 if (d > .34).any() else d.max() * .9; w = R.wins[0]['n'] if R.wins else None; tall = np.zeros_like(f)
     for i in R.items:

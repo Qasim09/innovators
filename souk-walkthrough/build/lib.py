@@ -257,7 +257,7 @@ def bake_vertex(ob, samples):
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}); bpy.context.scene.render.bake.target = 'IMAGE_TEXTURES'
     c = np.empty(len(me.vertices)*4, np.float32); at.data.foreach_get('color', c); return c.reshape(-1, 4)[:, :3]
 
-def extract(ob, uv=False, vcol=None, texscale=None):
+def extract(ob, uv=False, vcol=None, tags=None):
     """-> list of {mat, pos, nor, uv, uv1, col, idx} in viewer axes (x, z, -y)"""
     me = ob.data; me.calc_loop_triangles(); nl = len(me.loops)
     vi = np.empty(nl, np.int32); me.loops.foreach_get('vertex_index', vi)
@@ -270,6 +270,7 @@ def extract(ob, uv=False, vcol=None, texscale=None):
     for k, m in enumerate(me.materials):
         t = np.where(tm == k)[0]
         if not len(t): continue
+        if tags is not None: t = t[np.argsort(tags[tp[t]], kind='stable')]; g = tags[tp[t]]; cut = np.flatnonzero(np.diff(g, prepend=g[0]-1)); zones = [[int(g[c]), int(c*3), int((e-c)*3)] for c, e in zip(cut, [*cut[1:], len(g)])]      # triangles of one apartment stay together
         l = tl[t].ravel(); P = co[vi[l]]; N = no[l]; ax = np.abs(np.repeat(pn[tp[t]], 3, 0)).argmax(1)
         # box-projected texture coordinates in metres; planks and grain run along the longer horizontal
         U = np.where((ax == 0)[:, None], P[:, [1, 2]], np.where((ax == 1)[:, None], P[:, [0, 2]], P[:, [0, 1]]))
@@ -278,7 +279,7 @@ def extract(ob, uv=False, vcol=None, texscale=None):
         cols.append(vcol[vi[l]] if vcol is not None else np.zeros((len(l), 3)))
         A = np.concatenate(cols, 1).astype(np.float32)
         Q, inv = np.unique(np.round(A, 5), axis=0, return_inverse=True)
-        res.append(dict(mat=m.name, a=Q, idx=inv.ravel().astype(np.uint32)))
+        res.append(dict(mat=m.name, a=Q, idx=inv.ravel().astype(np.uint32), **(dict(z=zones) if tags is not None else {})))
     return res
 
 def pack(name, meshes, meta, vcol=False, uv=True, tex=True):
@@ -290,7 +291,7 @@ def pack(name, meshes, meta, vcol=False, uv=True, tex=True):
         o = len(blob); blob += arr.tobytes(); return o
     for m in meshes:
         A = m['a']; P = A[:, :3]; lo = P.min(0); ex = max(float((P.max(0)-lo).max()), 1e-4); n = len(A)
-        h = dict(mat=m['mat'], n=n, ni=len(m['idx']), lo=[round(float(x), 5) for x in lo], ex=round(ex, 6))
+        h = dict(mat=m['mat'], n=n, ni=len(m['idx']), lo=[round(float(x), 5) for x in lo], ex=round(ex, 6), **({'z': m['z']} if 'z' in m else {}))
         # reorder by first use so gzip and the GPU cache both do better
         first = np.full(n, len(m['idx']), np.int64); np.minimum.at(first, m['idx'], np.arange(len(m['idx']))); od = np.argsort(first); rk = np.empty(n, np.int64); rk[od] = np.arange(n)
         A = A[od]; idx = rk[m['idx']]
