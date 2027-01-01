@@ -1,17 +1,18 @@
 """3rd and 4th floor in full 3D, straight from the drawing (rooms34.json) and the furniture plan (layout34.json).
    python floor34.py 7 [size] [samples]      apartment 7 in detail  -> a34_7
    python floor34.py floor [size] [samples]  the whole storey: every wall, door and window, corridors, lifts, stairs, light furniture -> w34
-   add --view for quick test pictures, --meta to refresh rooms and walking only"""
+   add --fl=67, --fl=5 or --fl=8 for another floor (a67_7, w67), --view for quick test pictures, --dry to check doors, balconies and cameras, --meta to refresh rooms and walking only"""
 import sys, math, json, pickle, numpy as np, mapbox_earcut
 from shapely.geometry import Polygon, LineString, Point, box as sbox, MultiPolygon
 from shapely.ops import unary_union
 from shapely import affinity
 from lib import *
 import furn as fu, walk
+from sheets import KEY, FIX, FRAME; NOTE = FIX[KEY]
 from sky import SUN
 ARG = [a for a in sys.argv[1:] if a[0] != '-']; WHO = ARG[0]; ALL = WHO == 'floor'; N = 0 if ALL else int(WHO); SIZE = int(ARG[1]) if len(ARG) > 1 else (4096 if ALL else 1536); SPP = int(ARG[2]) if len(ARG) > 2 else (24 if ALL else 64)
-HERE = os.path.dirname(os.path.abspath(__file__)); D = json.load(open(HERE+'/rooms34.json')); L34 = {u['n']: u for u in json.load(open(HERE+'/layout34.json'))['units']}
-for n_ in (6, 9, 13, 14, 19):          # these mirrors stood level with the tiles or behind them: the vanity moves 3.5 cm into the room
+HERE = os.path.dirname(os.path.abspath(__file__)); D = json.load(open(HERE+'/rooms%s.json' % KEY)); L34 = {u['n']: u for u in json.load(open(HERE+'/layout%s.json' % KEY))['units']}
+for n_ in (6, 9, 13, 14, 19) if KEY == '34' else ():          # these mirrors stood level with the tiles or behind them: the vanity moves 3.5 cm into the room
     for i_ in next(r for r in L34[n_]['rooms'] if r['id'] == 'bath')['items']:
         if i_['t'] == 'vanity': a_ = math.radians(i_['rz']); i_['x'] += .035*math.sin(a_); i_['y'] -= .035*math.cos(a_)
 def once(ops):         # the sheet sometimes draws one opening as two strips on top of each other: keep one
@@ -22,7 +23,7 @@ def once(ops):         # the sheet sometimes draws one opening as two strips on 
     return out
 for u_ in L34.values(): u_['open'] = once(u_['open'])
 D['open'] = once(D['open'])
-for n_, r_ in ((14, [64, 76]), (15, [65, 79])):          # bedroom doors that opened across the bathroom doorway: hinged on the other side
+for n_, r_ in ((14, [64, 76]), (15, [65, 79])) if KEY == '34' else NOTE.get('hinge', ()):          # bedroom doors that opened across the bathroom doorway: hinged on the other side
     for o in L34[n_]['open']:
         if o['k'] == 'door' and sorted(o['r']) == r_: o['s'] = [1-o['s'][0], *o['s'][1:]]
 M = dict(wall=('#e6e0d6',0), accent=('#b7a48c',0), ceil=('#efe9df',0), cap=('#1d2a28',0), floor=('#b59a7c',0), deck=('#80604a',0), tile=('#cfc7ba',0), tiled=('#a89d8e',0), paving=('#b3a491',0), dark=('#2f2d2c',0),
@@ -36,13 +37,20 @@ H = 2.85; BD = .92; k = Kit(M); spots = []; tagger = [0]
 ANG = 0 if ALL else L34[N]['a']; ca, sa = math.cos(math.radians(-ANG)), math.sin(math.radians(-ANG)); ORG = np.zeros(2)
 def turn(p): p = np.asarray(p, float); return np.stack([p[..., 0]*ca-p[..., 1]*sa, p[..., 0]*sa+p[..., 1]*ca], -1)-ORG
 def W2(p): p = np.asarray(p, float); return turn(np.stack([p[..., 0]-5, 45.6-p[..., 1]], -1))
-PX = lambda *a: [(x*3.881*D['mpp']+D['off'][0], y*3.881*D['mpp']+D['off'][1]) for x, y in a]
+PX = lambda *a: [(x*3.881*FRAME[0]+FRAME[1], y*3.881*FRAME[0]+FRAME[2]) for x, y in a]
 def polys(g): return [] if g.is_empty else [g] if g.geom_type == 'Polygon' else [q for s in getattr(g, 'geoms', []) for q in polys(s)]
 def shape(r): return Polygon(r[0], r[1:]).buffer(0)
 def plan():
     global walls, cols, shafts, rooms
     walls = unary_union([shape([W2(a) for a in w]) for w in D['walls']]); cols = unary_union([Polygon(W2(c)) for c in D['cols']]); shafts = [Polygon(W2(s)) for s in D['shafts']]; rooms = {r['id']: dict(r, g=shape([W2(a) for a in r['poly']])) for r in D['rooms']}
-plan(); MY = [r for r in D['rooms'] if r['unit'] == N] if not ALL else []
+plan()
+if KEY != '34':          # mirrors stand 3 cm clear of the tiles
+    for u_ in L34.values():
+        for r_ in u_['rooms']:
+            for i_ in r_['items']:
+                if i_['t'] == 'vanity': g_, p_ = rooms[r_['cell']]['g'], Point(i_['x'], i_['y']); s_ = .03-g_.exterior.distance(p_)*(1 if g_.contains(p_) else -1); a_ = math.radians(i_['rz']); i_['x'] += max(0, s_)*math.sin(a_); i_['y'] -= max(0, s_)*math.cos(a_)
+MY = [r for r in D['rooms'] if r['unit'] == N] if not ALL else []
+if KEY != '34' and not ALL and len(ARG) < 2: SIZE = int(np.clip(round(1536*math.sqrt(sum(rooms[r['id']]['g'].area for r in MY)/50)/64)*64, 960, 1536))          # smaller homes need a smaller light picture
 if not ALL:
     a = unary_union([rooms[r['id']]['g'] for r in MY]).buffer(1.25).bounds; ORG = np.array([a[0], a[1]]); plan(); BOX = (a[2]-a[0], a[3]-a[1])
 H1, H2 = 2.12, 2.45
@@ -298,8 +306,8 @@ def frame_room(r, cx, hide):          # stand where the picture is filled by the
     import shapely
     R = next((q for q in L34[N]['rooms'] if q['id'] == r['id']), None)
     if R is None or R['type'] == 'dress': return
-    AGAIN = {8: ('lounge',), 10: ('bath',), 11: ('bath', 'lounge'), 13: ('lounge',), 14: ('lounge',)}; hard = R['id'] in AGAIN.get(N, ())       # first pick looked at a door or into the next room
-    VIEW = {(2, 'bed'): ((47.15, .95), (48.5, 3.5)), (14, 'bath'): ((56.55, 16.95), (57.45, 18.15)), (15, 'bath'): ((52.45, 16.95), (51.2, 18.05))}      # chosen by eye
+    AGAIN = NOTE.get('again', {}); hard = R['id'] in AGAIN.get(N, ())       # first pick looked at a door or into the next room
+    VIEW = NOTE.get('view', {})      # chosen by eye
     if (N, R['id']) in VIEW:
         c, l = (np.array(turn(q)) for q in VIEW[N, R['id']]); i = np.hypot(*(cx-c).T).argmin(); c = cx[i]; r['cam'][0], r['cam'][2] = round(float(c[0]), 3), round(float(-c[1]), 3); r['look'] = [round(float(l[0]), 3), 1.12, round(float(-l[1]), 3)]; print('  ', name_(r), 'new view'); return
     K = .7 if R['type'] in ('bath', 'kitchen') else 1.5; g = rooms[R['cell']]['g']; I = [i for i in R['items'] if i['t'] in ('wardrobe', 'fridge', 'plant', 'shower')]; near_ = walls.union(hide).intersection(g.buffer(.6));
@@ -333,6 +341,7 @@ def finish(name, meta, free, x0, y0, C):
     if not ALL:
         hide = tall(k.parts)
         for r in meta['rooms']: frame_room(r, cx, hide)
+    if '--dry' in sys.argv: json.dump(meta, open(f'{WORK}/dry_{name}.json', 'w')); return
     if '--meta' in sys.argv: q = f'{WORK}/{name}.pkl'; d = pickle.load(open(q, 'rb')); d['meta'].update(meta); pickle.dump(d, open(q, 'wb')); return
     sc = bpy.context.scene; LE = ('leaf', 'leafstem'); parts, tags = k.parts, TAG; assert len(parts) == len(tags)
     k.parts = [p for p in parts if p[0] in LE]; tl = [t for p, t in zip(parts, tags) for _ in p[2] if p[0] in LE]; leaf = k.mesh('leaves') if k.parts else None; k.parts = [p for p in parts if p[0] not in LE]; tm = [t for p, t in zip(parts, tags) for _ in p[2] if p[0] not in LE]; ob = k.mesh('apt')

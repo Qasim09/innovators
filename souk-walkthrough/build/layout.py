@@ -1,17 +1,13 @@
-"""Furnishes every apartment of rooms34.json inside its own walls: nothing may stand in a doorway, a door swing or in front of a balcony opening,
-and every room must stay reachable. Result: layout34.json (positions in viewer metres, x and y = -z).  python layout.py [unit ...] [--draw]"""
+"""Furnishes every apartment of rooms<floor>.json inside its own walls: nothing may stand in a doorway, a door swing or in front of a balcony opening,
+and every room must stay reachable. Result: layout<floor>.json (positions in viewer metres, x and y = -z).  python layout.py [unit ...] [--draw] [--fl=34|67|5|8]"""
 import json, math, sys, os, numpy as np, cv2
 from multiprocessing import Pool
 from scipy.ndimage import distance_transform_edt, label
 HERE = os.path.dirname(os.path.abspath(__file__)); C = .025; PAD = 24
 S = lambda *a: [(x * 3.881, y * 3.881) for x, y in a]
-# balcony edges along the facade, read off the drawing (sheet position / 3.881), and which apartment each belongs to
-BAL = [(9, S((716, 89.8), (791, 80.4))), (10, S((890, 68), (1043, 49))), (11, S((1088, 43.5), (1160, 34), (1368, 31))), (12, S((1418, 31), (1678, 31))), (18, S((815, 394), (1036, 394))), (17, S((1103, 394), (1357, 394))), (16, S((1391, 396), (1391, 549))), (15, S((1391, 603), (1391, 766))), (21, S((815, 761), (1036, 761))), (22, S((1103, 761), (1357, 761))),
-  (4, S((752, 1122), (1044, 1122))), (3, S((1090, 1122), (1359, 1122))), (2, S((1420, 1122), (1467, 1122))), (1, S((1512, 1122), (1754, 1122), (1767.5, 1022))), (14, S((1822.5, 600), (1785.5, 876))), (13, S((1865, 283), (1829.5, 548))), (8, S((491, 322), (352, 523))), (7, S((329, 556), (190, 755))), (5, S((394, 1014), (541, 1014))), (19, S((711, 512), (711, 660))), (20, S((711, 692), (711, 773))),
-  (6, [(600 + x * 1.831, 1150 + y * 1.831) for x, y in ((25, 1215), (38, 1275), (56, 1318), (74, 1345), (92, 1372), (140, 1430), (198, 1477), (262, 1505), (325, 1518), (380, 1523), (503, 1523))])]
-# where the drawing puts the kitchen of homes that cook in the lounge; studios 2 and 9 show none, so theirs is our own idea
-KIT = {10: (1040, 160), 12: (1500, 145), 16: (1578, 492), 17: (1172, 275), 18: (966, 276), 19: (692, 478), 21: (966, 880), 22: (1172, 880), 5: (520, 915), 2: (1410, 1010), 9: (800, 165)}
-def px(p, D): return [p[0] * D['mpp'] + D['off'][0], p[1] * D['mpp'] + D['off'][1]]
+from sheets import FIX, KEY as FL, FRAME        # balcony edges, kitchens and other notes of each floor
+BAL = [(u, CURVE if p == 'curve' else S(*p)) for u, p in FIX[FL]['bal']] if (CURVE := [(x * 3.881, y * 3.881) for x, y in __import__('sheets').CURVE]) else []; KIT = FIX[FL]['kit']; KIT = {k: v for k, v in KIT.items()}
+def px(p, D): return [p[0] * FRAME[0] + FRAME[1], p[1] * FRAME[0] + FRAME[2]]
 def rot2(p, a): c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); p = np.asarray(p, float); return np.stack([p[..., 0] * c - p[..., 1] * s, p[..., 0] * s + p[..., 1] * c], -1)
 W2 = lambda p: np.stack([np.asarray(p, float)[..., 0] - 5, 45.6 - np.asarray(p, float)[..., 1]], -1)        # sheet metres -> viewer x, y (= -z)
 class Room:
@@ -164,15 +160,15 @@ class Unit:
             q = s.L(o['p']); u = q[-1] - q[0]; u = u / np.hypot(*u); m = np.mean(o['p'], 0); s.open.append(dict(o, q=q, n=[u[1], -u[0]], bal=o['k'] == 'win' and any(b.distance(Point(*(o['p'][len(o['p']) // 2] if len(o['p']) > 2 else m))) < .35 for b in bl)))
     def type(s, i): return next((r['type'] for r in s.rs if r['id'] == i), '')
     def go(s):
-        T = dict(nook='dress') if s.n == 20 else {}; out = []; s.rooms = []
+        T = dict(nook='dress') if s.n in FIX[FL]['dress'] else {}; out = []; s.rooms = []
         for r in s.rs: r['type'] = T.get(r['type'], r['type'])
         studio = not any(r['type'] == 'lounge' for r in s.rs)
         for r in s.rs:
-            R = Room(s, r); R.kit = None; R.focus = None; L = [(q, next((i for i in o['r'] if i != r['id']), 0)) for q, o in zip(R.doors, [o for o in s.open if r['id'] in o['r'] and o['k'] not in ('win', 'vent')])]; R.links = lambda L=L: L; h = s.L(px((KIT[s.n][0] * 3.881, KIT[s.n][1] * 3.881), s.D)) if s.n in KIT and (r['type'] == 'lounge' or studio) else None
+            R = Room(s, r); R.kit = None; R.focus = None; L = [(q, next((i for i in o['r'] if i != r['id']), 0)) for q, o in zip(R.doors, [o for o in s.open if r['id'] in o['r'] and o['k'] not in ('win', 'vent')])]; R.links = lambda L=L: L; h = s.L(px((KIT[s.n][0] * 3.881, KIT[s.n][1] * 3.881), s.D)) if KIT.get(s.n) and (r['type'] == 'lounge' or studio) else None
             if r['type'] == 'bed':
                 if h is not None: kitchen(R, h, True)
                 R.focus = None; bedroom(R, studio)
-                if studio: R.put('dining', [(.85, 1.75, dict(tw=.8, n=1)), (1.75, .85, dict(tw=.8, n=1, turn=1))], 0, lambda rz, x, y, w, d: -near((x, y), R.kit) if R.kit is not None else 0, air=True, rzs=(0,)) if s.n != 6 else None; 
+                if studio: R.put('dining', [(.85, 1.75, dict(tw=.8, n=1)), (1.75, .85, dict(tw=.8, n=1, turn=1))], 0, lambda rz, x, y, w, d: -near((x, y), R.kit) if R.kit is not None else (-99 if FL != '34' and R.focus is not None and near((x, y), R.focus) < 2.1 else -.1 * near((x, y), R.wins[0]['m']) if FL != '34' and R.wins else 0), air=True, rzs=(0,)) if s.n not in FIX[FL].get('nodine', ()) else None
                 if studio: R.put('armchair', [(.85, .85)], .2, lambda rz, x, y, w, d: -near((x, y), R.wins[0]['m']) if R.wins else 0, back=0, air=True)
                 else: R.put('armchair', [(.85, .85)], .3, lambda rz, x, y, w, d: -near((x, y), R.wins[0]['m']) + .4 * (face(rz) @ (R.focus - (x, y))) if R.wins and R.focus is not None else -99, back=0, air=True)
             elif r['type'] == 'lounge':
@@ -235,8 +231,8 @@ def draw(U):
             p = R.foot(i['rz'], i['x'], i['y'], i['w'], i['d']) if not i.get('free') else R.foot(i['rz'], *(np.array([i['x'], i['y']]) - face(i['rz']) * i['d'] / 2), i['w'], i['d']); cv2.fillPoly(o, f(p), col[i['t']]); cv2.polylines(o, f(p), True, (40, 40, 40), 1); m = f(p)[0].mean(0).astype(int); o2 = np.ascontiguousarray(o)
             e = f([(i['x'], i['y']), np.array([i['x'], i['y']]) + face(i['rz']) * .3])[0]; cv2.line(o, tuple(int(t) for t in e[0]), tuple(int(t) for t in e[1]), (0, 0, 0), 2)
         a, b = f(R.cam[0])[0], f(R.cam[1])[0]; cv2.arrowedLine(o, tuple(int(t) for t in a), tuple(int(t) for t in b), (0, 0, 255), 2); cv2.circle(o, tuple(int(t) for t in a), 5, (0, 0, 255), -1)
-    o = o[::-1].copy(); cv2.putText(o, str(U.n), (8, 40), 0, 1.3, (0, 0, 200), 3); cv2.imwrite(f'/tmp/souk-work/r34/u{U.n}.png', o)
+    o = o[::-1].copy(); cv2.putText(o, str(U.n), (8, 40), 0, 1.3, (0, 0, 200), 3); cv2.imwrite(f'/tmp/souk-work/r{FL}/u{U.n}.png', o)
 if __name__ == '__main__':
-    D = json.load(open(HERE + '/rooms34.json')); ns = [int(a) for a in sys.argv[1:] if a.isdigit()] or list(range(1, 23))
+    D = json.load(open(HERE + '/rooms%s.json' % FL)); al = sorted({r['unit'] for r in D['rooms']} - {0}); ns = [int(a) for a in sys.argv[1:] if a.isdigit()] or al; os.makedirs('/tmp/souk-work/r' + FL, exist_ok=True)
     with Pool(4) as p: r = p.map(one, [(n, D) for n in ns], chunksize=1)
-    if len(ns) == 22: json.dump(dict(units=r), open(HERE + '/layout34.json', 'w'), separators=(',', ':'), default=float)
+    if len(ns) == len(al): json.dump(dict(units=r), open(HERE + '/layout%s.json' % FL, 'w'), separators=(',', ':'), default=float)

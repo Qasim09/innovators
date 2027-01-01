@@ -43,5 +43,5 @@ def OUT_(c, n):
     p = Point(c[0]+n[0]*.04, c[1]+n[1]*.04); return .25 if abs(n[2]) < .5 and not zone.contains(p) else 1
 w0 = ORG; wx = [w0[0]*math.cos(math.radians(ANG))-w0[1]*math.sin(math.radians(ANG)), w0[0]*math.sin(math.radians(ANG))+w0[1]*math.cos(math.radians(ANG))]
 ed = e-np.array(near.coords[0])
-meta = dict(id='a34_%d' % N, title='Apartment %d' % N, area=0, W=BOX[0], D=BOX[1], H=H, bal=0, rooms=RM, pos=[round(float(wx[0]), 4), round(float(-wx[1]), 4)], rot=round(math.radians(ANG), 6), entry=[round(float(e[0]), 3), round(float(-e[1]), 3)])
+meta = dict(id='a%s_%d' % (KEY, N), title='Apartment %d' % N, area=0, W=BOX[0], D=BOX[1], H=H, bal=0, rooms=RM, pos=[round(float(wx[0]), 4), round(float(-wx[1]), 4)], rot=round(math.radians(ANG), 6), entry=[round(float(e[0]), 3), round(float(-e[1]), 3)])
 finish(meta['id'], meta, free, x0, y0, C)

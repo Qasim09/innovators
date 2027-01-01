@@ -1,6 +1,7 @@
 /* Screenshots for checking and for the room thumbnails.
    node shots.js <outdir> <name:floor:unit:room|plan|tower|info> ...   options: SIZE=1280x760 PHONE=1 URL=... */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+const sheet = f => ({ 3: '34', 4: '34', 6: '67', 7: '67' })[f] || f.toLowerCase();
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png' };
 (async () => {
   const srv = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(0);
@@ -16,7 +17,7 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
     if (fl === 'top') { await p.evaluate(() => document.querySelector('#above').click()); await settle(); await p.screenshot({ path: `${out}/${name}.png` }); console.log(name); continue; }
     if (fl && (!unit || unit === '2d' || /^u\d/.test(unit))) { await p.evaluate(f => { SOUK_VIEWER.openFloor(f); }, fl); for (let i = 0; i < 200 && await p.evaluate(f => SOUK_VIEWER.S.busy || (!SOUK_VIEWER.F && f !== 'R'), fl); i++) await p.waitForTimeout(50); await settle(); await p.evaluate(u => SOUK_VIEWER.flatten(u === '2d'), unit); await settle(); if (/^u/.test(unit || '')) { await p.evaluate(n => SOUK_VIEWER.choose(n), +unit.slice(1)); await settle(); } await p.evaluate(() => SOUK_VIEWER.draw()); await p.screenshot({ path: `${out}/${name}.png` }); console.log(name); continue; }
     if (/^(a\d+|hall)$/.test(unit || '')) {
-      const id = unit === 'hall' ? 'w34' : 'a34_' + unit.slice(1);
+      const id = unit === 'hall' ? 'w' + sheet(fl) : 'a' + sheet(fl) + '_' + unit.slice(1);
       if (await p.evaluate(([f, i]) => !SOUK_VIEWER.S.home || SOUK_VIEWER.S.floor.id !== f || SOUK_VIEWER.S.home.id !== i, [fl, id])) {
         if (await p.evaluate(() => !!SOUK_VIEWER.S.home)) { await p.evaluate(() => document.querySelector('#panel [data-a=floor]').click()); await p.waitForTimeout(600); await settle(); }
         if (await p.evaluate(f => !SOUK_VIEWER.F || SOUK_VIEWER.S.floor.id !== f, fl)) { await p.evaluate(f => { SOUK_VIEWER.openFloor(f); }, fl); await p.waitForTimeout(100); await settle(); }
