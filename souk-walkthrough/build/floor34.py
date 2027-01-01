@@ -11,6 +11,14 @@ import furn as fu, walk
 from sky import SUN
 ARG = [a for a in sys.argv[1:] if a[0] != '-']; WHO = ARG[0]; ALL = WHO == 'floor'; N = 0 if ALL else int(WHO); SIZE = int(ARG[1]) if len(ARG) > 1 else (4096 if ALL else 1536); SPP = int(ARG[2]) if len(ARG) > 2 else (24 if ALL else 48)
 HERE = os.path.dirname(os.path.abspath(__file__)); D = json.load(open(HERE+'/rooms34.json')); L34 = {u['n']: u for u in json.load(open(HERE+'/layout34.json'))['units']}
+def once(ops):         # the sheet sometimes draws one opening as two strips on top of each other: keep one
+    out = []
+    for o in ops:
+        m = np.mean(o['p'], 0)
+        if not any(q['k'] == o['k'] and math.dist(np.mean(q['p'], 0), m) < .3 for q in out): out.append(o)
+    return out
+for u_ in L34.values(): u_['open'] = once(u_['open'])
+D['open'] = once(D['open'])
 M = dict(wall=('#e6e0d6',0), accent=('#b7a48c',0), ceil=('#efe9df',0), cap=('#1d2a28',0), floor=('#b59a7c',0), deck=('#80604a',0), tile=('#cfc7ba',0), tiled=('#a89d8e',0), paving=('#b3a491',0), dark=('#2f2d2c',0),
   walnut=('#735540',0), walnutd=('#46352a',0), panel=('#cdbfae',0), plaster=('#ddd3c5',0), cream=('#d8cdbd',0), marble=('#e6dfd6',0), boucle=('#d9cfc0',0), linen=('#e9e3d8',0), taupe=('#8d7a68',0),
   olive=('#6b6a48',0), green=('#1f4438',0), rust=('#a3522b',0), grey=('#77706a',0), charcoal=('#34322f',0), sand=('#bfae93',0), rug=('#cbbfae',0), rugc=('#cbbfae',0), canvas=('#e8dfd0',0), curtain=('#efe8dc',0),

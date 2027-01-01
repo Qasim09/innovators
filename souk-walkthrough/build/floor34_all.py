@@ -2,10 +2,10 @@
 S = lambda *a: np.array(W2(PX(*a))); HALL = rooms[D['hall']]['g']; YARD = rooms[D['yard']]['g']; tag = lambda u: tagger.__setitem__(0, u)
 OP = []; seen_ = set(); vw = lambda p: np.stack([np.asarray(p)[..., 0]-5, 45.6-np.asarray(p)[..., 1]], -1)
 for u in L34.values():
-    for o in u['open']: OP.append((u['n'], o)); seen_.add(tuple(np.round(np.mean(o['p'], 0), 1)))
+    for o in u['open']: OP.append((u['n'], o)); seen_.add(tuple(np.mean(o['p'], 0)))
 for o in D['open']:
     q = dict(o, p=np.round(vw(o['p']), 4).tolist(), bal=False)
-    if tuple(np.round(np.mean(q['p'], 0), 1)) not in seen_: OP.append((0, q))
+    if min(math.dist(np.mean(q['p'], 0), m) for m in seen_) > .3: OP.append((0, q))
 # ---------- stairs: each a path of flights and landings, climbing one way and going down the other
 def quad(a, b): return [S(a)[0], S(b)[0]]
 def flight(a, b, c, d, n):       # from edge a-b to edge c-d
@@ -27,6 +27,7 @@ ZS = unary_union(zones); hall = HALL.difference(ZS.buffer(.004)); hall = max(pol
 # ---------- shell
 slab = Polygon(shape([W2(np.array(r)) for r in json.load(open(HERE+'/slab34.json'))[:1]]).exterior); body = slab.union(walls.buffer(.02)); body = Polygon(max(polys(body), key=lambda p: p.area).exterior).difference(YARD.buffer(.02))
 prism('wall', walls.difference(cols.buffer(.001)), 0, H, 'cap'); prism('wall', cols, 0, H, 'cap'); prism('white', body, -.34, -.03, False)
+shellring = body.difference(body.buffer(-.13, join_style=2)).difference(ZS.buffer(.06)); prism('ceil2', shellring, H+.02, 3.25, bottom=True)      # closes the gap up to the storey above
 SH = [(0, 734, 767, 328, 1), (1, 610, 643, 893, 1), (2, 1785, 1818, 156, -1)]
 for i, x0_, x1_, y_, s in SH:
     prism('accent', shafts[i], 0, H, 'cap'); a, b = S((x0_, y_))[0], S((x1_, y_))[0]
@@ -76,13 +77,13 @@ print('pictures', v)
 def put(x, y, rz, fn): p = S((x, y))[0]; k.push(p[0], p[1], 0, rz); fn(); k.stack.pop()
 def bench(w=1.6): k.box('walnut', -w/2, -.42, .36, w/2, 0, .43, .01, 1); [k.box('brass', s*(w/2-.18)-.02, -.38, 0, s*(w/2-.18)+.02, -.04, .36) for s in (-1, 1)]; k.box('green', -w/2+.02, -.41, .43, w/2-.02, -.01, .50, .03, 2)
 put(697, 430, -90, bench); put(757, 788, 180, bench); put(560, 306, 145, lambda: fu.armchair(k)); put(588, 318, 165, lambda: fu.armchair(k, 'rust'))
-for x, y, t in ((699, 404, 1.5), (722, 790, 1.5), (1862, 232, 1.7), (1596, 255, 1.6), (535, 272, 1.5)):
+for x, y, t in ((722, 790, 1.5), (1862, 232, 1.7), (1596, 255, 1.6), (535, 272, 1.5)):
     put(x, y, 0, lambda: fu.plant(k, t, 'charcoal', kind='broad' if x % 2 else 'palm', r=.17))
 ctx = Kit(M); me = k; k = ctx; allbal = unary_union([LineString([tuple(q) for q in turn(np.array(l))]).buffer(BD, join_style=2) for u in L34.values() for l in u['bal']]); over = body.union(allbal)
 prism('ceil', over, H+.52, H+.66, bottom=True); prism('ceil', over.difference(body), H+.36, H+.52, bottom=True); prism('plaster', body, H+.66, 18); prism('plaster', body.difference(ZS.buffer(.1)), -11, -.56); prism('floor', YARD, -11.1, -11, sides=False); k = me
 Q = lambda x, y: [round(float(v), 3) for v in S((x, y))[0]]
 RM = []
-for id, name, dims, c, l in (('liftw', 'West Lift Lobby', "8'-0\" wide", (628, 318), (762, 352)), ('court', 'Courtyard Gallery', "Open courtyard, 81' × 44'", (672, 436), (860, 452)), ('north', 'North Passage', "8'-0\" wide", (770, 208), (1250, 216)), ('stair', 'Stair Hall', "19'-4\" × 24'-10\"", (1722, 232), (1815, 130)), ('east', 'East Passage', "8'-0\" wide", (1630, 262), (1618, 640)), ('south', 'South Passage', "8'-0\" wide", (1560, 950), (1000, 938)), ('lifts', 'South Lift Lobby', "8'-0\" wide", (735, 850), (612, 905)), ('west', 'West Passage', "8'-0\" wide", (345, 858), (560, 560))):
+for id, name, dims, c, l in (('liftw', 'West Lift Lobby', "8'-0\" wide", (757, 222), (749, 332)), ('court', 'Courtyard Gallery', "Open courtyard, 81' × 44'", (672, 436), (860, 452)), ('north', 'North Passage', "8'-0\" wide", (770, 208), (1250, 216)), ('stair', 'Stair Hall', "19'-4\" × 24'-10\"", (1722, 232), (1815, 130)), ('east', 'East Passage', "8'-0\" wide", (1630, 262), (1618, 640)), ('south', 'South Passage', "8'-0\" wide", (1560, 950), (1000, 938)), ('lifts', 'South Lift Lobby', "8'-0\" wide", (735, 850), (612, 905)), ('west', 'West Passage', "8'-0\" wide", (345, 858), (560, 560))):
     c, l = Q(*c), Q(*l); RM.append(dict(id=id, name=name, dims=dims, at=[c[0], -c[1]], cam=[c[0], 1.5, -c[1]], look=[l[0], 1.15 if id == 'court' else 1.32, -l[1]], fov=68))
 b = HALL.bounds; free, x0, y0, C, nx, ny = grid(k.parts, [], None, lim=b); import cv2 as _cv
 msk = np.zeros(free.shape, np.uint8)
@@ -91,6 +92,7 @@ for p in polys(hall.buffer(-.16)):
 free &= msk > 0; free = reachable(free, x0, y0, C, Q(1100, 212))
 def OUT_(c, n):
     if c[2] < -.4: return .4
+    if HALL.buffer(.03).contains(Point(c[0]+n[0]*.05, c[1]+n[1]*.05)): return 1.9       # visitors walk here; the rest is seen from above
     return .3 if abs(n[2]) < .5 and not body.contains(Point(c[0]+n[0]*.1, c[1]+n[1]*.1)) else 1
 bb = body.bounds; meta = dict(id='w34', title='Passages and courtyard', area=0, W=bb[2], D=bb[3], H=H, bal=0, rooms=RM, pos=[0, 0], rot=0, doors=sorted(doors, key=lambda d: d['n']))
 finish('w34', meta, free, x0, y0, C)

@@ -2,7 +2,10 @@
 
 An interactive website model of The Souk. Visitors turn the tower at dusk on its real plot, choose a floor, and the building opens
 at that level to show the architect's V7 floor plan in 3D or flat 2D. They pick an apartment or shop for its number and area,
-then step inside a show home and walk from room to room.
+then step inside and walk from room to room.
+
+Floors 3 and 4 are built in full: all 22 layouts with their own rooms, doors, windows and furniture, and the passages, lifts, stairs and courtyard.
+Visitors can walk the floor, read the number and live status beside each front door, and go in. On the other floors, "Step inside" opens a show home of the same type.
 
 Open `index.html` (double-click works, no server needed) or put this folder on the website.
 
@@ -19,6 +22,7 @@ WordPress / Elementor: upload the folder to the site root over FTP or the hostin
 
 Links can open a floor directly: `index.html?floor=3` (floors `R 8 7 6 5 4 3 2 1 M G LG B1 B2`), or go straight into a show home
 and room: `index.html?floor=4&unit=bed2&room=kitchen` (homes `bed2 bed1 studio`, rooms `living kitchen bed1 bed2 bath1 bath2 balcony`).
+`index.html?floor=3&apt=12` opens the floor with apartment 12 chosen, its price and payment plan showing.
 
 ## Change text, links and floors
 
@@ -44,6 +48,10 @@ python sky.py && python textures.py && python city.py && python pack.py city
 ./bake_all.sh                # tower and three homes, about 25 minutes on 4 cores
 python plans.py <dir>        # floor plans; first: pdfimages -png The_Souk_Layout_Plans_V7.pdf <dir>/im
 ./thumbs.sh                  # room thumbnails
+python rooms.py <dir> && python layout.py      # floors 3 and 4: read walls, doors and rooms from the sheet, then place the furniture
+./bake34.sh                  # the whole storey, then its 22 apartments, about 2 to 3 hours on 4 cores
+sh thumbs34.sh               # their thumbnails
+node walktest.js hall 1 2 3  # the same for the passages and apartments 1, 2 and 3
 node walktest.js             # walks between every pair of rooms and checks nobody passes through a wall
 node uitest.js               # uses the page like a visitor and counts the units on every floor
 ```
@@ -71,4 +79,5 @@ This is an artist's impression. Floor plans, unit numbers and areas are read fro
 The building's outline, courtyard and atrium follow those sheets; facades follow the project renders.
 The road, fields, walls and houses around the plot were traced from a map view, so positions are approximate and heights are estimated;
 land further out is invented. Show homes come from the apartment layout sheet (Studio 481, 1 Bed 678, 2 Bed 876 sq ft),
-so a numbered apartment can have a different layout. The glass roof over the atrium is an assumption.
+so on floors other than 3 and 4 a numbered apartment can have a different layout. On floors 3 and 4 walls, doors and windows are read from the sheet;
+heights, furniture, finishes and the look of the passages are our own design. The glass roof over the atrium is an assumption.

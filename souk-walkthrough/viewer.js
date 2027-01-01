@@ -256,7 +256,7 @@ function ceiling(h, on) { h.ceil.forEach(function (o) { o.visible = on; }); h.g.
 function setDome(a) { dome.material.uniforms.a.value = a; dome.visible = a > 0; outside(a < 1); W.tower.visible = a < 1 && (!S.home || S.home.real); if (S.home && S.home.real) shell(S.home, a < 1); }
 var STOREY = null;              // the fully built storey, once loaded
 function shell(h, on) {         // inside a real apartment: the rest of its storey around it, and the tower above and below
-  var y = h.g.position.y; CUT.constant = y - .06; CUTUP.constant = -(y + 2.89); if (!STOREY || h.hall) return; var g = STOREY.g; g.visible = on; if (on) { g.scale.y = 1; g.position.set(0, y, 0); g.updateMatrixWorld(true); without(STOREY, h.m.unit); ceiling(STOREY, true); }
+  var y = h.g.position.y; CUT.constant = y - .06; CUTUP.constant = -(y + 3.24); if (!STOREY || h.hall) return; var g = STOREY.g; g.visible = on; if (on) { g.scale.y = 1; g.position.set(0, y, 0); g.updateMatrixWorld(true); without(STOREY, h.m.unit); ceiling(STOREY, true); }
 }
 function unshell() { CUTUP.constant = -1000; if (STOREY) { STOREY.g.visible = false; without(STOREY, 0); } }
 function storey() { return home('w34').then(function (h) { return STOREY = h; }); }
@@ -315,11 +315,11 @@ async function makeFloor(f) {
   z.hot = flat(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: '#ffb64a', transparent: true, opacity: .42, depthWrite: false, side: T.DoubleSide }), 3); z.sel = flat(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: '#1f8f6a', transparent: true, opacity: .55, depthWrite: false, side: T.DoubleSide }), 2); z.type = flat(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: '#2aa37a', transparent: true, opacity: .36, depthWrite: false, side: T.DoubleSide }), 1);
   z.tint = {}; Object.keys(STATE).forEach(function (k) { z.tint[k] = flat(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: STATE[k][1], transparent: true, opacity: .5, depthWrite: false, side: T.DoubleSide }), 1); });
   [z.hot, z.sel, z.type].concat(Object.keys(z.tint).map(function (k) { return z.tint[k]; })).forEach(function (m) { m.visible = false; m.frustumCulled = false; g.add(m); }); g.position.set(-5, z.y, -45.6);
-  if (big && (z.big = await big)) { z.big.g.position.set(0, f.y0 + .13, 0); z.big.g.visible = true; without(z.big, 0); ceiling(z.big, false); up.visible = false; z.paper = g.children[0]; z.edge = g.children[1]; } return z;
+  if (big && (z.big = await big)) { z.big.g.position.set(0, f.y0 + .13, 0); z.big.g.visible = true; Object.keys(z.tint).forEach(function (k) { z.tint[k].material.opacity = S.flat ? .5 : .3; }); without(z.big, 0); ceiling(z.big, false); up.visible = false; z.paper = g.children[0]; z.edge = g.children[1]; } return z;
 }
 function paint(m, units, y) { m.visible = !!units.length; if (!units.length) return; var p = [], ix = []; units.forEach(function (u) { var o = p.length / 3; for (var i = 0; i < u.p.length; i += 2) p.push(u.p[i] / 100, y, u.p[i + 1] / 100); u.t.forEach(function (q) { ix.push(q + o); }); }); m.geometry.dispose(); m.geometry = new T.BufferGeometry(); m.geometry.setAttribute('position', new T.Float32BufferAttribute(p, 3)); m.geometry.setIndex(ix); }
 function squash(k) {             // 1 = built in 3D, 0 = flat drawing
-  if (!F.big) { F.up.scale.y = Math.max(.004, k); return; } F.up.scale.y = Math.max(.004, k); var on = k > .03; F.big.g.scale.y = Math.max(.01, k); F.big.g.visible = on; F.big.g.updateMatrixWorld(true); F.paper.visible = F.edge.visible = F.up.visible = !on;
+  if (!F.big) { F.up.scale.y = Math.max(.004, k); return; } F.up.scale.y = Math.max(.004, k); var on = k > .03; F.big.g.scale.y = Math.max(.01, k); F.big.g.visible = on; F.big.g.updateMatrixWorld(true); Object.keys(F.tint).forEach(function (q) { F.tint[q].material.opacity = on ? .3 : .5; }); F.paper.visible = F.edge.visible = F.up.visible = !on;
 }
 function dropFloor() { if (!F) return; var o = F; F = null; if (o.big) { o.big.g.visible = false; o.big.g.scale.y = 1; } scene.remove(o.g); o.tex.dispose(); o.g.traverse(function (m) { if (m.geometry) { m.geometry.dispose(); m.material.dispose(); } }); $('#marks').innerHTML = ''; }
 var STATE = { free: ['Available', '#21a06b'], ask: ['On demand', '#8b57d9'], hold: ['On hold', '#f0a51e'], sold: ['Sold', '#cf3f3a'], other: ['Ask us', '#8a8a8a'] };
@@ -599,7 +599,7 @@ function step(dt) {
     cam.quaternion.copy(dirQuat(look.yaw, look.pitch));
   }
   CUTSITE.constant = Math.max(CUT.constant, 6);
-  var ex = S.home ? 1.55 : F && F.big && !S.flat ? 1.3 : .84; R.toneMappingExposure += (ex - R.toneMappingExposure) * Math.min(1, dt * 4);
+  var ex = S.home ? 1.55 : F && F.big && !S.flat ? 1.6 : .84; R.toneMappingExposure += (ex - R.toneMappingExposure) * Math.min(1, dt * 4);
   band.a.value += (band.want - band.a.value) * Math.min(1, dt * 9); band.l.opacity = band.a.value * .9; band.visible = band.a.value > .01 && !S.home;
 }
 function labels() {
