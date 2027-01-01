@@ -342,5 +342,5 @@ def finish(name, meta, free, x0, y0, C):
     pickle.dump(dict(meta=meta, main=extract(ob, uv=True, tags=np.array(tm) if ALL else None), leaf=extract(leaf, vcol=vc, tags=np.array(tl) if ALL else None) if leaf else []), open(f'{WORK}/{name}.pkl', 'wb')); print('baked', name)
 OUT_ = lambda c, n: 1
 ctx = None
-reset(WORK+'/sky.exr', 1.15, SPP); bpy.context.scene.cycles.sample_clamp_indirect = 2.5; import lib; lib.BOUNCE = .5 if ALL else 1.5
+reset(WORK+'/sky.exr', 1.15, SPP); bpy.context.scene.cycles.sample_clamp_indirect = 2.5; import lib; lib.BOUNCE = .5 if ALL else 1
 exec(open(HERE+('/floor34_all.py' if ALL else '/floor34_one.py')).read())

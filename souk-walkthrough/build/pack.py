@@ -6,13 +6,14 @@ from lib import WORK, OUT, pack
 import denoise
 VS = 3.0
 def light(lm, name, meshes, size=None, q=88):
-    a = lm.astype(np.float32); rgb, cov = denoise.smooth(np.nan_to_num(a), meshes)
+    fine = name[1:3] == '34'; a = lm.astype(np.float32); rgb, cov = denoise.smooth(np.nan_to_num(a), meshes)
     ix = distance_transform_edt(~cov, return_distances=False, return_indices=True); rgb = rgb[ix[0], ix[1]]     # fill gaps so nothing bleeds
-    d = np.clip(rgb, 0, None); scale = min(6.0, float(np.percentile(d[cov].max(1), 99.6))); print(name, 'coverage', round(cov.mean(), 2), 'mean', d[cov].mean(0).round(3), 'scale', round(scale, 2))
+    d = np.clip(rgb, 0, None); scale = min(4.0 if fine else 6.0, float(np.percentile(d[cov].max(1), 99.6))); print(name, 'coverage', round(cov.mean(), 2), 'mean', d[cov].mean(0).round(3), 'scale', round(scale, 2))
     e = np.clip(d/scale, 0, 1); s = np.where(e <= .0031308, e*12.92, 1.055*e**(1/2.4)-.055)[::-1]
     im = Image.fromarray((s*255+.5).astype(np.uint8)); 
     if size: im = im.resize((size, size), Image.LANCZOS)
-    b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=4); open(f'{OUT}/data/{name}_lm.js', 'w').write(f'(self.SOUK=self.SOUK||{{}})["{name}_lm"]="{base64.b64encode(b.getvalue()).decode()}";\n'); print('  lightmap KB', len(b.getvalue())//1024); return scale
+    # fine: no lossy compression, its blocks show up as patches on plain walls
+    b = io.BytesIO(); im.save(b, 'WEBP', **(dict(lossless=True, quality=70, method=4) if fine else dict(quality=q, method=4))); open(f'{OUT}/data/{name}_lm.js', 'w').write(f'(self.SOUK=self.SOUK||{{}})["{name}_lm"]="{base64.b64encode(b.getvalue()).decode()}";\n'); print('  lightmap KB', len(b.getvalue())//1024); return scale
 os.makedirs(OUT+'/data', exist_ok=True)
 def leafs(L):
     for m in L:         # drop what these unlit materials never read, then merge equal corners

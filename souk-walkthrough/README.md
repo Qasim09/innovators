@@ -40,7 +40,7 @@ Edit `config.js`: the "Book a visit" and "Ask about this home" links, floor name
 
 ## Rebuild the models
 
-Needs Python with `bpy numpy scipy pillow opencv-python-headless shapely mapbox_earcut`, and Node with Playwright for thumbnails and checks.
+Needs Python with `bpy numpy scipy pillow opencv-python-headless shapely mapbox_earcut pyoidn`, and Node with Playwright for thumbnails and checks.
 
 ```sh
 cd build
@@ -49,7 +49,7 @@ python sky.py && python textures.py && python city.py && python pack.py city
 python plans.py <dir>        # floor plans; first: pdfimages -png The_Souk_Layout_Plans_V7.pdf <dir>/im
 ./thumbs.sh                  # room thumbnails
 python rooms.py <dir> && python layout.py      # floors 3 and 4: read walls, doors and rooms from the sheet, then place the furniture
-./bake34.sh                  # the whole storey, then its 22 apartments, about 2 to 3 hours on 4 cores
+./bake34.sh                  # the whole storey, then its 22 apartments, about 3.5 hours on 4 cores
 sh thumbs34.sh               # their thumbnails
 node walktest.js hall 1 2 3  # the same for the passages and apartments 1, 2 and 3
 node walktest.js             # walks between every pair of rooms and checks nobody passes through a wall

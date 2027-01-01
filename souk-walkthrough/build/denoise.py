@@ -3,19 +3,20 @@ so noise and seams disappear across thousands of small islands while shadow edge
 import numpy as np
 from scipy.spatial import cKDTree
 def raster(meshes, size):
-    pos = np.zeros((size, size, 3), np.float32); nor = np.zeros((size, size, 3), np.float32); hit = np.zeros((size, size), bool)
+    pos = np.zeros((size, size, 3), np.float32); nor = np.zeros((size, size, 3), np.float32); hit = np.zeros((size, size), bool); fac = np.zeros((size, size, 3), np.float32)      # fac: the way the face itself points, without the soft shading of rounded edges
     for m in meshes:
         A, I = m['a'], m['idx'].reshape(-1, 3); uv = A[:, 8:10]*size-.5; T = uv[I]; P = A[:, :3][I]; N = A[:, 3:6][I]
         lo = np.floor(T.min(1)-.6).astype(int).clip(0, size-1); hi = np.ceil(T.max(1)+.6).astype(int).clip(0, size-1)
         a = T[:, 1]-T[:, 0]; b = T[:, 2]-T[:, 0]; D = a[:, 0]*b[:, 1]-a[:, 1]*b[:, 0]; D = np.where(np.abs(D) < 1e-9, 1e-9, D); L = np.sqrt(np.maximum((a**2).sum(1), (b**2).sum(1)))
+        G = np.cross(P[:, 1]-P[:, 0], P[:, 2]-P[:, 0]); G /= np.maximum(np.linalg.norm(G, axis=1, keepdims=True), 1e-12); G = np.where((G*N.sum(1)).sum(1, keepdims=True) < 0, -G, G)
         for t in range(len(I)):
             x0, y0 = lo[t]; x1, y1 = hi[t]; X = np.arange(x0, x1+1)-T[t, 0, 0]; Y = (np.arange(y0, y1+1)-T[t, 0, 1])[:, None]
             u = (X*b[t, 1]-Y*b[t, 0])/D[t]; v = (Y*a[t, 0]-X*a[t, 1])/D[t]; e = .75*max(1, L[t])/abs(D[t])**.5/max(abs(D[t])**.5, 1)*1.0 if abs(D[t]) > .5 else 9
             k = (u > -e) & (v > -e) & (u+v < 1+e) & ~hit[y0:y1+1, x0:x1+1]
             if not k.any(): continue
             uu = np.clip(np.broadcast_to(u, k.shape)[k], 0, 1)[:, None]; vv = np.clip(np.broadcast_to(v, k.shape)[k], 0, 1)[:, None]; w = 1-uu-vv
-            s = np.s_[y0:y1+1, x0:x1+1]; pos[s][k] = w*P[t, 0]+uu*P[t, 1]+vv*P[t, 2]; nor[s][k] = w*N[t, 0]+uu*N[t, 1]+vv*N[t, 2]; hit[s] |= k
-    return pos, nor, hit
+            s = np.s_[y0:y1+1, x0:x1+1]; pos[s][k] = w*P[t, 0]+uu*P[t, 1]+vv*P[t, 2]; nor[s][k] = w*N[t, 0]+uu*N[t, 1]+vv*N[t, 2]; fac[s][k] = G[t]; hit[s] |= k
+    return pos, nor, hit, fac
 def flats(P, N, C, I):
     """Walls, floors, ceilings and table tops: every flat surface is laid out as one picture and cleaned with Open Image Denoise,
     so the light runs evenly over a whole wall. Returns the clean light and which texels were done."""
@@ -38,8 +39,8 @@ def flats(P, N, C, I):
     print('  flat surfaces', round(done.mean(), 2), 'of the texels'); return out, done
 LM = True
 def smooth(six, meshes):
-    rgb, ind = six[..., :3], six[..., 3:]; size = rgb.shape[0]; pos, nor, hit = raster(meshes, size); hit &= six.sum(-1) > 0; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)
-    Cl, done = flats(P, N, rgb[hit].astype(np.float32), ind[hit].astype(np.float32)); full_ = hit.copy(); rest = hit.copy(); rest[hit] = ~done; out = rgb.copy(); out[hit] = Cl
+    rgb, ind = six[..., :3], six[..., 3:]; size = rgb.shape[0]; pos, nor, hit, fac = raster(meshes, size); hit &= six.sum(-1) > 0; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)
+    Cl, done = flats(P, fac[hit], rgb[hit].astype(np.float32), ind[hit].astype(np.float32)); full_ = hit.copy(); rest = hit.copy(); rest[hit] = ~done; out = rgb.copy(); out[hit] = Cl
     hit = rest; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6); C = rgb[hit].astype(np.float32); n = len(P); rng = np.random.default_rng(1)
     key = np.concatenate([P, N*.22], 1).astype(np.float32)          # different facings are far apart
     lum = lambda c: np.maximum(c@np.array([.3, .55, .15], np.float32), 1e-3)

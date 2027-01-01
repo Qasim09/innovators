@@ -31,9 +31,9 @@ b = n2(1024, 1024, 2, 2, 6, 11); c = n2(1024, 1024, 3, 3, 6, 12); v = np.exp(-np
 # large-format stone tile .6 m
 t = 1+n2(1024, 1024, 4, 4, 6, 21)*.16+n2(1024, 1024, 64, 64, 3, 22)*.06; a = np.arange(1024) % 512; gr = (a < 4); t[gr] *= .74; t[:, gr] *= .74; save('tile', t, (1.2, 1.2))
 # woven cloth, 0.2 m
-y, x = np.mgrid[0:512, 0:512]; f = 48; u = np.sin(2*np.pi*x*f/512); q = np.sin(2*np.pi*y*f/512); chk = (np.floor(x*f*2/512)+np.floor(y*f*2/512)) % 2; wv = np.where(chk, np.abs(u), np.abs(q)); save('cloth', .80+.24*wv+n2(512, 512, 16, 16, 4, 31)*.28, (.36, .36), 72)
+y, x = np.mgrid[0:512, 0:512]; f = 48; u = np.sin(2*np.pi*x*f/512); q = np.sin(2*np.pi*y*f/512); chk = (np.floor(x*f*2/512)+np.floor(y*f*2/512)) % 2; wv = np.where(chk, np.abs(u), np.abs(q)); save('cloth', .80+.24*wv+.02+n2(512, 512, 16, 16, 4, 31)*.04, (.36, .36), 72)
 # boucle / rug pile
-r = gaussian_filter(R.random((512, 512)), 2.2, mode='wrap'); r = (r-r.mean())/r.std(); save('boucle', 1+.13*r+n2(512, 512, 6, 6, 3, 41)*.10, (.45, .45), 72)
+r = gaussian_filter(R.random((512, 512)), 2.2, mode='wrap'); r = (r-r.mean())/r.std(); save('boucle', 1+.13*r+n2(512, 512, 6, 6, 3, 41)*.03, (.45, .45), 72)
 z = 1+.12*gaussian_filter(R.normal(size=(512, 512)), (1.0, 2.6), mode='wrap')*3; ln = np.abs(((y*8/512) % 1)-.5); save('rug', z*(1-.10*(ln < .06)), (.9, .9), 72)
 # plaster
 save('plaster', 1+n2(512, 512, 5, 5, 6, 51)*.07+R.normal(size=(512, 512))*.006, (2.4, 2.4), 80)
