@@ -28,9 +28,10 @@ def smooth(six, meshes):
             out[i:i+chunk] = (val[j]*w[..., None]).sum(1)/w.sum(1)[:, None]
         return out
     full = cKDTree(key); J = None
-    l = lum(C); _, j = full.query(key[::1], k=9, workers=-1); m = np.median(l[j], 1); cap = np.maximum(m*3.5, .05); C *= np.minimum(1, cap/l)[:, None]      # stray bright samples
-    g = lum(run(full, key, C, None, None, 14, .8)); A = run(full, key, C, g, g, 44, .75)
-    s = rng.random(n) < .16; tr = cKDTree(key[s]); g = lum(A); A = run(tr, key[s], A[s], g, g[s], 44, .75, edge=.22)
-    B = ind[hit].astype(np.float32); l = lum(B); m = np.median(l[j], 1); B *= np.minimum(1, np.maximum(m*3, .05)/l)[:, None]; B = run(full, key, B, None, None, 30, .8); g = lum(B); B = run(tr, key[s], B[s], g, g[s], 44, .8, edge=.6)
-    s = rng.random(n) < .03; tr = cKDTree(key[s]); g = lum(B); B = run(tr, key[s], B[s], g, g[s], 40, .75, edge=.35); A = A+B
+    def calm(X, k, top, rounds=2):        # cap stray bright samples against the local mean (a median would throw light away where most samples are black)
+        for _ in range(rounds): m = lum(run(full, key, X, None, None, k, 1.)); X = X*np.minimum(1, np.maximum(m*top, .03)/lum(X))[:, None]
+        return X
+    def coarse(X, share, k, sig, edge): s = rng.random(n) < share; g = lum(X); return run(cKDTree(key[s]), key[s], X[s], g, g[s], k, sig, edge=edge)
+    C = calm(C, 40, 6); g = lum(run(full, key, C, None, None, 56, .8)); A = run(full, key, C, g, g, 90, .85, edge=.6); A = coarse(A, .2, 60, .85, .38); A = coarse(A, .06, 28, .85, .22)
+    B = calm(ind[hit].astype(np.float32), 40, 4); B = run(full, key, B, None, None, 48, .8); B = coarse(B, .16, 60, .8, .6); B = coarse(B, .03, 40, .75, .35); A = A+B
     out = rgb.copy(); out[hit] = A; print('  smoothed', n, 'texels'); return out, hit

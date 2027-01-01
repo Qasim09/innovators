@@ -180,8 +180,9 @@ function without(h, n) {        // the storey without one apartment, because its
   h.g.children.forEach(function (o) { var m = o.mat || (o.mat = o.material), k = n && o.z && o.z.filter(function (q) { return q[0] === n; })[0]; if (!k) { o.material = m; return; }
     o.geometry.clearGroups(); o.geometry.addGroup(0, k[1], 0); o.geometry.addGroup(k[1] + k[2], Infinity, 0); o.material = [m]; });
 }
+function quad(w, h) { var g = new T.BufferGeometry(); w /= 2; h /= 2; g.setAttribute('position', new T.Float32BufferAttribute([-w, -h, 0, w, -h, 0, w, h, 0, -w, h, 0], 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; }
 function plates(h) {            // number and live status beside every front door
-  h.plates = h.m.doors.map(function (d) { var c = document.createElement('canvas'); c.width = 176; c.height = 224; var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; var o = new T.Mesh(new T.PlaneGeometry(.22, .28), new T.MeshBasicMaterial({ map: t })); o.name = 'plate'; o.position.set(d.plate[0] + d.out[0] * .004, d.plate[1], d.plate[2] + d.out[1] * .004); o.rotation.y = Math.atan2(d.out[0], d.out[1]); o.door = d; h.g.add(o); return o; });
+  h.plates = h.m.doors.map(function (d) { var c = document.createElement('canvas'); c.width = 176; c.height = 224; var t = new T.Texture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; var o = new T.Mesh(quad(.22, .28), new T.MeshBasicMaterial({ map: t })); o.name = 'plate'; o.position.set(d.plate[0] + d.out[0] * .004, d.plate[1], d.plate[2] + d.out[1] * .004); o.rotation.y = Math.atan2(d.out[0], d.out[1]); o.door = d; h.g.add(o); return o; });
 }
 function paintPlates(h, f) {
   h.plates.forEach(function (o) { var l = window.SOUK_LIVE ? SOUK_LIVE.get(f.id, o.door.n) : null, c = o.material.map.image, x = c.getContext('2d'); x.fillStyle = '#10312c'; x.fillRect(0, 0, 176, 224); x.textAlign = 'center'; x.fillStyle = '#f6f1e7'; x.font = '600 104px "Cormorant Garamond",Georgia,serif'; x.fillText(o.door.n, 88, 112);
