@@ -24,7 +24,7 @@ window.SOUK_CONFIG = {
   },
   /* top to bottom. y0,y1 = height in metres on the tower; plan = which floor plan sheet it shows (data/f_<plan>.js); homes = show homes that open from a direct link */
   floors: [
-    { id: 'R',  tag: 'R',  name: 'Rooftop',      title: 'Sky Garden', y0: 35.9, y1: 40.2, img: 'img/aerial.jpg', text: 'An open-air garden above the city, with a sky lounge, an infinity pool, an event lawn and private cabanas.', list: ['Infinity pool and sun deck', 'Sky lounge and restaurant', 'Event lawn', 'Open-air screen', 'BBQ pods and cabanas'] },
+    { id: 'R',  tag: 'R',  name: 'Rooftop',      title: 'Sky Garden', walk: 'r', y0: 35.9, y1: 40.2, img: 'img/aerial.jpg', text: 'An open-air garden above the city, with a sky lounge, an infinity pool, an event lawn and private cabanas.', list: ['Infinity pool and sun deck', 'Sky lounge and restaurant', 'Event lawn', 'Open-air screen', 'BBQ pods and cabanas'] },
     { id: '8',  tag: '8',  name: '8th Floor',    title: 'Penthouses', penthouse: true, y0: 32.4, y1: 35.9, plan: '8', homes: ['bed2'], text: 'Six two bed penthouses with their own terraces around the open courtyard, and a canopied event terrace of 5,517 sq ft.' },
     { id: '7',  tag: '7',  name: '7th Floor',    title: 'Sky Residences', y0: 28.9, y1: 32.4, plan: '67', homes: ['bed1', 'studio'] },
     { id: '6',  tag: '6',  name: '6th Floor',    title: 'Sky Residences', y0: 25.4, y1: 28.9, plan: '67', homes: ['bed1', 'studio'] },

@@ -171,7 +171,7 @@ def balcony(u):
         cu = g.centroid; spots.append((cu.x, cu.y, H-.2, 12, 0))
     return out
 # ---------- rooms: floors, ceilings with a lit edge, spots
-if KEY in ('2', 'lg', 'b1', 'b2', 'r'): M.update(sky1=('#7fa7ad',0), sun1=('#d9a441',0), grass=('#5b7038',0), pool=('#3d8f98',0), wood_c=('#b0906e',0), car1=('#16181b',0), car2=('#c9c9c6',0), car3=('#5b1f1d',0), carg=('#0b0e11',0), line=('#e6e2d6',0), road=('#4a4a4c',0))
+if KEY in ('2', 'lg', 'b1', 'b2', 'r'): M.update(sky1=('#7fa7ad',0), bark=('#5a4636',0), leaf2=('#64803a',0), dark=('#2f2d2c',0), dark2=('#46423f',0), white2=('#d9d4ca',0), screen=('#22282a',0), rock=('#8f8678',0), epoxy=('#a3a39e',0), bay1=('#3c6f60',0), bay2=('#9a6a45',0), rust_c=('#a3522b',0), sun1=('#d9a441',0), grass=('#5b7038',0), pool=('#3d8f98',0), wood_c=('#b0906e',0), car1=('#16181b',0), car2=('#c9c9c6',0), car3=('#5b1f1d',0), carg=('#0b0e11',0), line=('#e6e2d6',0), road=('#4a4a4c',0))
 if NOTE.get('terr'): M.update(grass=('#5b7038',0), pool=('#3d8f98',0), wood_c=('#b0906e',0)); exec(open(HERE+'/terrace.py').read())
 def inset(g, d): return g.buffer(-d, join_style=2)
 def ceiling(r, name):
@@ -352,7 +352,7 @@ def finish(name, meta, free, x0, y0, C):
         cv2.imwrite(f'{WORK}/plan_{name}.png', im)
     if '--dry' in sys.argv: json.dump(meta, open(f'{WORK}/dry_{name}.json', 'w')); return
     if '--meta' in sys.argv: q = f'{WORK}/{name}.pkl'; d = pickle.load(open(q, 'rb')); d['meta'].update(meta); pickle.dump(d, open(q, 'wb')); return
-    sc = bpy.context.scene; LE = ('leaf', 'leafstem'); parts, tags = k.parts, TAG; assert len(parts) == len(tags)
+    sc = bpy.context.scene; LE = ('leaf', 'leaf2', 'leafstem'); parts, tags = k.parts, TAG; assert len(parts) == len(tags)
     k.parts = [p for p in parts if p[0] in LE]; tl = [t for p, t in zip(parts, tags) for _ in p[2] if p[0] in LE]; leaf = k.mesh('leaves') if k.parts else None; k.parts = [p for p in parts if p[0] not in LE]; tm = [t for p, t in zip(parts, tags) for _ in p[2] if p[0] not in LE]; ob = k.mesh('apt')
     if ctx: ctx.mesh('ctx')
     for x, y, z, e, on in spots: light('SPOT', (x, y, z), e, (1, .85, .68), .04, (0, 0, 0), 118, .85)
@@ -372,4 +372,4 @@ def finish(name, meta, free, x0, y0, C):
 OUT_ = lambda c, n: 1
 ctx = None
 reset(WORK+'/sky.exr', 1.15, SPP); bpy.context.scene.cycles.sample_clamp_indirect = 2.5; import lib; lib.BOUNCE = .5 if ALL else 1
-exec(open(HERE+('/shops.py' if NOTE.get('shops') else '/floor34_all.py' if ALL else '/floor34_one.py')).read())
+exec(open(HERE+('/roof.py' if NOTE.get('roof') else '/park.py' if NOTE.get('park') else '/shops.py' if NOTE.get('shops') else '/floor34_all.py' if ALL else '/floor34_one.py')).read())

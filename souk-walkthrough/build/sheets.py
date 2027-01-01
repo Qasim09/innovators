@@ -59,3 +59,5 @@ def READ(fl, M, more, thick, lift):
     """false openings, plain openings without a door leaf, openings the reader misses, walls it misses, lift shafts"""
     F = FIX[fl]; glaze = [(p, k) for p, k in more if k == 'glaze' and p[0][0] / 3.881 > 1000 or k == 'glaze' and p[0][1] / 3.881 > 1000]
     return M(*F['false']), M(*F['plain']), [(M(*p), k) for p, k in F['more']] + glaze, thick + [M(*p) for p in F.get('thick', [])], lift
+for k_ in ('b1', 'b2'): FIX[k_] = dict(park=1, H=3.1)
+FIX['r'] = dict(roof=1, H=4.3)          # the roof has no sheet of its own
