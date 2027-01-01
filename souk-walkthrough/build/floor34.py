@@ -280,25 +280,33 @@ def grid(parts, gates, start, debug=None, lim=None):
 def reachable(free, x0, y0, C, start):
     from scipy.ndimage import label
     lab, _ = label(free); Y, X = np.nonzero(free); i = np.argmin((x0+(X+.5)*C-start[0])**2+(y0+(Y+.5)*C-start[1])**2); return lab == lab[Y[i], X[i]]
-def frame_room(r, cx):          # stand where the picture is filled by the room, not by a wall beside the visitor
+def tall(parts):                 # everything that hides the view at eye height: walls, tall furniture, open door leaves
+    o = []
+    for mat, v, faces, _ in parts:
+        if mat.startswith(('glass', 'curtain', 'leaf', 'black')) or v[:, 2].max() < 1.6: continue
+        for f in faces:
+            p = v[list(f)]
+            if p[:, 2].max() > 1.6 and p[:, 2].min() < 1.2: o.append(LineString(p[:, :2]).convex_hull.buffer(.01))
+    return unary_union(o)
+def frame_room(r, cx, hide):          # stand where the picture is filled by the room, not by a wall beside the visitor
     import shapely
     R = next((q for q in L34[N]['rooms'] if q['id'] == r['id']), None)
-    if R is None or R['type'] not in ('lounge', 'bed'): return
-    g = rooms[R['cell']]['g']; I = [i for i in R['items'] if i['t'] in ('wardrobe', 'fridge', 'plant', 'shower')]; near_ = walls.intersection(g.buffer(.6));
+    if R is None or R['type'] == 'dress': return
+    K = .7 if R['type'] in ('bath', 'kitchen') else 1.5; g = rooms[R['cell']]['g']; I = [i for i in R['items'] if i['t'] in ('wardrobe', 'fridge', 'plant', 'shower')]; near_ = walls.union(hide).intersection(g.buffer(.6));
     for i in I: q = np.array(turn([i['x'], i['y']])); near_ = near_.union(Point(q).buffer(.36))
-    win = [np.mean([turn(p) for p in o['p']], 0) for o in L34[N]['open'] if (o['k'] == 'win' or o['bal']) and g.distance(Point(np.mean([turn(p) for p in o['p']], 0))) < .35]; main = [np.array(turn([i['x'], i['y']])) for i in R['items'] if i['t'] in ('bed', 'sofa', 'table', 'dining')]
+    win = [np.mean([turn(p) for p in o['p']], 0) for o in L34[N]['open'] if (o['k'] == 'win' or o['bal']) and g.distance(Point(np.mean([turn(p) for p in o['p']], 0))) < .35]; main = [np.array(turn([i['x'], i['y']])) for i in R['items'] if i['t'] in ('bed', 'sofa', 'table', 'dining', 'basin', 'vanity', 'counter')]
     A = np.radians(np.arange(0, 360, 5)); U = np.c_[np.cos(A), np.sin(A)]; B = near_.boundary
     def score(p):
         rays = shapely.linestrings(np.stack([np.broadcast_to(p, U.shape), p+U*9], 1)); h = shapely.intersection(rays, B); n = np.array([9. if q.is_empty else Point(p).distance(q) for q in h]); out = []
         for a in range(0, 72, 2):
-            w = np.arange(a-7, a+8) % 72; L = np.minimum(n[w], 5.5); v = L.mean()-3*(L < 1.5).mean(); c = math.cos(math.radians(32))
+            w = np.arange(a-7, a+8) % 72; L = np.minimum(n[w], 5.5); v = L.mean()-3*(L < K).mean(); c = math.cos(math.radians(32))
             f = lambda Q: max([1. if (q-p) @ U[a] > c*np.linalg.norm(q-p) and np.linalg.norm(q-p) > 1.4 else 0. for q in Q], default=0.)
             out.append((v+.9*f(win)+1.1*f(main), a))
         return max(out)
     p0 = np.array([r['cam'][0], -r['cam'][2]]); d0 = np.array([r['look'][0], -r['look'][2]])-p0; a0 = math.degrees(math.atan2(d0[1], d0[0]))
     rays = shapely.linestrings(np.stack([np.broadcast_to(p0, (15, 2)), p0+9*np.c_[np.cos(np.radians(a0+np.arange(-35, 36, 5))), np.sin(np.radians(a0+np.arange(-35, 36, 5)))]], 1)); n0 = np.array([9. if q.is_empty else Point(p0).distance(q) for q in shapely.intersection(rays, B)])
-    if (n0 < 1.5).mean() < .2: return          # already a clear view
-    C_ = cx[shapely.contains_xy(g.buffer(-.3), cx[:, 0], cx[:, 1])]; C_ = C_[::max(1, len(C_)//110)]
+    if (n0 < K).mean() < .2: return          # already a clear view
+    C_ = cx[shapely.contains_xy(g.buffer(-.3), cx[:, 0], cx[:, 1])]; C_ = C_ if len(C_) else cx[shapely.contains_xy(g.buffer(.5), cx[:, 0], cx[:, 1])]; C_ = C_[::max(1, len(C_)//110)]
     if not len(C_): return
     b = max(((*score(p), *p) for p in C_), key=lambda t: t[0]); p = np.array(b[2:]); l = p+U[b[1]]*2.6; r['cam'][0], r['cam'][2] = round(float(p[0]), 3), round(float(-p[1]), 3); r['look'] = [round(float(l[0]), 3), 1.12, round(float(-l[1]), 3)]; print('  ', name_(r), 'new view')
 name_ = lambda r: f"{N} {r['id']}"
@@ -312,7 +320,8 @@ def finish(name, meta, free, x0, y0, C):
         if d[i] > .05: p = cx[i]; r['cam'][0], r['cam'][2] = round(float(p[0]), 3), round(float(-p[1]), 3)
         if d[i] > .35: print('  ', name, r['id'], 'camera moved', round(float(d[i]), 2), 'm')
     if not ALL:
-        for r in meta['rooms']: frame_room(r, cx)
+        hide = tall(k.parts)
+        for r in meta['rooms']: frame_room(r, cx, hide)
     if '--meta' in sys.argv: q = f'{WORK}/{name}.pkl'; d = pickle.load(open(q, 'rb')); d['meta'].update(meta); pickle.dump(d, open(q, 'wb')); return
     sc = bpy.context.scene; LE = ('leaf', 'leafstem'); parts, tags = k.parts, TAG; assert len(parts) == len(tags)
     k.parts = [p for p in parts if p[0] in LE]; tl = [t for p, t in zip(parts, tags) for _ in p[2] if p[0] in LE]; leaf = k.mesh('leaves') if k.parts else None; k.parts = [p for p in parts if p[0] not in LE]; tm = [t for p, t in zip(parts, tags) for _ in p[2] if p[0] not in LE]; ob = k.mesh('apt')

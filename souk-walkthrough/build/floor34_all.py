@@ -94,5 +94,5 @@ def OUT_(c, n):
     if c[2] < -.4: return .4
     if HALL.buffer(.03).contains(Point(c[0]+n[0]*.05, c[1]+n[1]*.05)): return 1.9       # visitors walk here; the rest is seen from above
     return .3 if abs(n[2]) < .5 and not body.contains(Point(c[0]+n[0]*.1, c[1]+n[1]*.1)) else 1
-bb = body.bounds; meta = dict(id='w34', title='Passages and courtyard', area=0, W=bb[2], D=bb[3], H=H, bal=0, rooms=RM, pos=[0, 0], rot=0, doors=sorted(doors, key=lambda d: d['n']))
+bb = body.bounds; meta = dict(id='w34', title='Passages and courtyard', area=0, W=bb[2], D=bb[3], H=H, bal=0, rooms=RM, pos=[0, 0], rot=0, doors=sorted({d['n']: d for d in doors}.values(), key=lambda d: d['n']))
 finish('w34', meta, free, x0, y0, C)
