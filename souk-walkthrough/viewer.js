@@ -442,7 +442,7 @@ async function walkRoof(f) {            // a storey without a plan sheet: straig
   await flight({ points: [cam.position.clone().lerp(a, .5).add(V(0, 4, 0)), d], q: lookQuat(d, a), fov: 50, time: 1.9, ease: function (t) { return t * t * (1.6 - .6 * t); }, at: [[.62, function () { veil(1, 380); }]] });
   S.from = null; arrive(h, f, V(r.cam[0], EYE, r.cam[2]), V(r.look[0], r.look[1], r.look[2]), r);
 }
-function walkHint(h) { return h.m.shops ? 'Click a shop to walk in. Click the floor or use the arrow keys to walk.' : h.hall ? 'Click a front door to go in. Click the floor or use the arrow keys to walk.' : 'Drag to look around. Click the floor or use the arrow keys to walk.'; }
+function walkHint(h) { return h.m.shops ? 'Click a shop to walk in. Click the floor or use the arrow keys to walk.' : h.hall && h.m.doors.length ? 'Click a front door to go in. Click the floor or use the arrow keys to walk.' : 'Drag to look around. Click the floor or use the arrow keys to walk.'; }
 function arrive(h, f, at, to, r) {      // stand inside h, in its own axes
   seat(h, f); if (S.home && S.home !== h) S.home.g.visible = false; S.home = h; trim(h); S.floor = f; near(.05); if (h.hall) { without(h, 0); paintPlates(h, f); } h.g.visible = true; outside(true); setDome(0); ceiling(h, true);
   var p = out(h, at.x, at.y, at.z); cam.position.copy(p); cam.quaternion.copy(lookQuat(p, out(h, to.x, to.y, to.z))); cam.fov = fit(r ? r.fov || 66 : 66); cam.updateProjectionMatrix(); setLook(cam.quaternion); S.room = r ? r.id : null; view('room'); hint(PHONE ? '' : walkHint(h));
@@ -508,7 +508,7 @@ function plan() {
   return flight({ points: [up, p], q: lookQuat(p, orbit.t), fov: narrow() ? 46 : 36, time: 2.5, step: function (s) { setDome(clamp(mix(a0, 1, s * 2.2), 0, 1)); } });
 }
 function about(h, f) {          // what the panel says about a real apartment or the corridors
-  if (h.hall) return { name: h.m.shops ? 'Shops and passages' : 'Common areas', ar: '', stock: '', line: '' }; var u = unitOf(f, h.m.unit), l = LV(u), sold = l && l.st === 'sold', a = l && l.area || u.area;
+  if (h.hall) return { name: h.m.shops ? 'Shops and passages' : h.m.doors.length ? 'Common areas' : h.m.title, ar: '', stock: '', line: '' }; var u = unitOf(f, h.m.unit), l = LV(u), sold = l && l.st === 'sold', a = l && l.area || u.area;
   return { name: 'Apartment ' + u.n, ar: CFG.homes[u.kind].name.replace(' Apartment', '') + ', ' + size2(a) + (u.extra ? ' plus ' + size2(u.extra) + ' terrace' : ''), stock: l ? '<div class="price">' + pill(l) + (sold ? '' : '<strong>' + (l.price ? crore(l.price) : 'Price on request') + '</strong>') + '</div>' : '', pay: (l && l.price && !sold ? payPlan(l.price) : '') + (l ? asOf() : ''), line: '' };
 }
 function ui() {

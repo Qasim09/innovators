@@ -10,7 +10,7 @@ from lib import *
 import furn as fu, walk
 from sheets import KEY, FIX, FRAME; NOTE = FIX[KEY]
 from sky import SUN
-ARG = [a for a in sys.argv[1:] if a[0] != '-']; WHO = ARG[0]; ALL = WHO == 'floor'; N = 0 if ALL else int(WHO); SIZE = int(ARG[1]) if len(ARG) > 1 else (4096 if ALL else 1536); SPP = int(ARG[2]) if len(ARG) > 2 else (24 if ALL else 64)
+ARG = [a for a in sys.argv[1:] if a[0] != '-']; WHO = ARG[0]; ALL = WHO == 'floor'; N = 0 if ALL else int(WHO); SIZE = int(ARG[1]) if len(ARG) > 1 else (4096 if ALL else 1536); SPP = int(ARG[2]) if len(ARG) > 2 else 48
 HERE = os.path.dirname(os.path.abspath(__file__)); D = json.load(open(HERE+'/rooms%s.json' % KEY)); L34 = {u['n']: u for u in json.load(open(HERE+'/layout%s.json' % KEY))['units']}
 for n_ in (6, 9, 13, 14, 19) if KEY == '34' else ():          # these mirrors stood level with the tiles or behind them: the vanity moves 3.5 cm into the room
     for i_ in next(r for r in L34[n_]['rooms'] if r['id'] == 'bath')['items']:
@@ -371,5 +371,5 @@ def finish(name, meta, free, x0, y0, C):
     pickle.dump(dict(meta=meta, main=extract(ob, uv=True, tags=np.array(tm) if ALL else None), leaf=extract(leaf, vcol=vc, tags=np.array(tl) if ALL else None) if leaf else []), open(f'{WORK}/{name}.pkl', 'wb')); print('baked', name)
 OUT_ = lambda c, n: 1
 ctx = None
-reset(WORK+'/sky.exr', 1.15, SPP); bpy.context.scene.cycles.sample_clamp_indirect = 2.5; import lib; lib.BOUNCE = .5 if ALL else 1
+reset(WORK+'/sky.exr', 1.15, SPP); bpy.context.scene.cycles.sample_clamp_indirect = 2.5; import lib; lib.BOUNCE = float(os.environ.get('BOUNCE', .5))
 exec(open(HERE+('/roof.py' if NOTE.get('roof') else '/park.py' if NOTE.get('park') else '/shops.py' if NOTE.get('shops') else '/floor34_all.py' if ALL else '/floor34_one.py')).read())
