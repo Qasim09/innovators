@@ -53,6 +53,18 @@ node uitest.js               # uses the page like a visitor and counts the units
 `apartment.py bed2 0 0 --meta` updates room names, cameras and the walkable floor without baking again (then run `pack.py bed2`).
 `tower.py` uses the Marcellus typeface for the sign if `marcellus.ttf` is in the work folder.
 
+## Live inventory
+
+Each unit on the plan is coloured by its status (available, on demand, on hold, sold) and shows its price and payment plan when chosen.
+`stock.js` reads the same published Google Sheet as thesoukpk.com/inventory, once a minute while the page is open. Change a status in the sheet and it
+changes here; Google can take about five minutes to update a published sheet. The link and the payment plan percentages are in `config.js` under `stock`.
+
+If the sheet cannot be reached, the page uses `data/stock.js`, a saved copy, and says which day it is from.
+To refresh it, download the sheet as CSV and run `python build/stock.py inventory.csv`. It copies only unit, area, category, rate, price and status.
+
+Units are matched by number: `G-01`, `M-1`, `1F-1`, `3F-01`. Keep that pattern, and keep the column headings `Unit #`, `Final Area(SFT)`, `Disc 1`,
+`Disc 2`, `Rate`, `Total Price` and `Status`. An empty status counts as available, as on the inventory page.
+
 ## Accuracy
 
 This is an artist's impression. Floor plans, unit numbers and areas are read from the V7 layout sheets.

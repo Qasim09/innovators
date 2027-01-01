@@ -2,6 +2,12 @@
 window.SOUK_CONFIG = {
   bookUrl: 'https://thesoukpk.com/contact-us/',
   enquireUrl: function (home, floor) { return 'https://wa.me/923300874823?text=' + encodeURIComponent('Assalam o alaikum, I am interested in a ' + home + ' on the ' + floor + ' at The Souk.'); },
+  /* live inventory: the published sheet behind thesoukpk.com/inventory, checked again every so many seconds. plan = part, % of the price, number of payments */
+  stock: {
+    csv: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSJOBrSlslNwYVWgcCGnmL0_Y05t8htVT_7no7iVWcY6IFmyxFIkcDH7barWkyNTLdPt7AYvw6Qenzi/pub?gid=371070900&single=true&output=csv',
+    page: 'https://thesoukpk.com/inventory/', every: 60,
+    plan: [['Booking', 10, 1], ['Confirmation', 10, 1], ['Monthly', 30, 50], ['Half yearly', 40, 10], ['Possession', 10, 1]]
+  },
   homes: {
     bed2:   { name: 'Two Bed Apartment', short: '2 Bed', area: 876, line: 'Two bedrooms on either side of a shared ensuite, with an open lounge, dining and kitchen behind them and a balcony along the whole front.' },
     bed1:   { name: 'One Bed Apartment', short: '1 Bed', area: 678, line: 'The lounge opens straight onto the balcony, dining and kitchen sit behind it, and the bedroom has its own light and its own bath.' },
@@ -23,11 +29,11 @@ window.SOUK_CONFIG = {
     { id: '5',  tag: '5',  name: '5th Floor',    title: 'Service Apartments', y0: 21.9, y1: 25.4, plan: '5', homes: ['studio'] },
     { id: '4',  tag: '4',  name: '4th Floor',    title: 'Courtyard Residences', y0: 18.4, y1: 21.9, plan: '34', homes: ['bed2', 'bed1', 'studio'] },
     { id: '3',  tag: '3',  name: '3rd Floor',    title: 'Courtyard Residences', y0: 14.9, y1: 18.4, plan: '34', homes: ['bed2', 'bed1', 'studio'], text: 'The open courtyard starts here, 81 by 44 feet, and rises to the sky.' },
-    { id: '2',  tag: '2',  name: '2nd Floor',    title: 'Food Court & Kids’ Play', y0: 11.4, y1: 14.9, plan: '2', text: 'Dining, play and fitness around the atrium.', list: ['Food stalls, 10 by 15 feet each', 'Sitting area around the atrium', 'Kids’ play area, 98 by 43 feet', 'Gym, 5,160 sq ft', 'Prayer area'] },
+    { id: '2',  tag: '2',  name: '2nd Floor',    title: 'Food Court & Kids’ Play', y0: 11.4, y1: 14.9, plan: '2', text: 'Dining, play and fitness around the atrium.', list: ['PKR 55,000 per sq ft, from 50 sq ft', 'Food stalls, 10 by 15 feet each', 'Sitting area around the atrium', 'Kids’ play area, 98 by 43 feet', 'Gym, 5,160 sq ft', 'Prayer area'] },
     { id: '1',  tag: '1',  name: '1st Floor',    title: 'Retail', y0: 8.2, y1: 11.4, plan: '1' },
     { id: 'M',  tag: 'M',  name: 'Mezzanine',    title: 'Retail', y0: 4, y1: 8.2, plan: 'm' },
     { id: 'G',  tag: 'G',  name: 'Ground Floor', title: 'Grand Retail Arcade', y0: 0, y1: 4, plan: 'g', text: 'The main entrance and lobby face New Islamabad Airport Road.' },
-    { id: 'LG', tag: 'LG', name: 'Lower Ground', title: 'Halls & Atrium', y0: -4, y1: 0, plan: 'lg', text: 'Open halls around the foot of the atrium.', list: ['Atrium, 54 by 28 feet', 'Covered area 21,090 sq ft', 'Steps down from the front'] },
+    { id: 'LG', tag: 'LG', name: 'Lower Ground', title: 'Halls & Atrium', y0: -4, y1: 0, plan: 'lg', text: 'Open halls around the foot of the atrium.', list: ['PKR 50,000 per sq ft, from 50 sq ft', 'Atrium, 54 by 28 feet', 'Covered area 21,090 sq ft', 'Steps down from the front'] },
     { id: 'B1', tag: 'B1', name: 'Basement 1',   title: 'Parking', y0: -7.5, y1: -4, plan: 'b1', list: ['61 cars', 'Covered area 27,992 sq ft'] },
     { id: 'B2', tag: 'B2', name: 'Basement 2',   title: 'Parking', y0: -11, y1: -7.5, plan: 'b2', list: ['70 cars', 'Covered area 27,992 sq ft'] }
   ]
