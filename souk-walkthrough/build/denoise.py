@@ -30,12 +30,12 @@ def flats(P, N, C, I):
         t = order[start[g]:start[g+1]]; p = P[t]; n = N[t[0]]; a = np.cross(n, [0, 1, 0] if abs(n[1]) < .9 else [1, 0, 0]); a /= np.linalg.norm(a); b = np.cross(n, a); q2 = np.stack([p@a, p@b], 1); lo = q2.min(0); ext = np.ptp(q2, axis=0)
         if ext.min() < .10: continue
         if far_ and abs(n[1]) < .5 and (ext.min() < .62 and len(t) > 250 or (ext.min() < 1.5 and (bent(n) or arc.query(p[::4])[0].min() < .10))): continue        # strips of a curved wall are blended into each other below
-        tree = cKDTree(q2); d, _ = tree.query(q2[::max(1, len(q2)//4000)], k=2, workers=-1); h = float(np.clip(np.median(d[:, 1]), .006, .6 if far_ else .08)); 
+        tree = cKDTree(q2); gap = lambda a: tree.query(a, k=6, workers=-1)[0][:, 5]/1.42; d = gap(q2[::max(1, len(q2)//4000)]) if WIDE else tree.query(q2[::max(1, len(q2)//4000)], k=2, workers=-1)[0][:, 1]; h = float(np.clip(np.median(d), .006, .6 if far_ else .08)); 
         if len(t) < 250 and h < .12: continue
         w, hh = (np.ceil(ext/h).astype(int)+17)
         if w*hh > 9e6: continue
         X, Y = np.meshgrid((np.arange(w)-8)*h+lo[0], (np.arange(hh)-8)*h+lo[1]); near, j = tree.query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1); real = near.reshape(hh, w) < h*.9; rough = None
-        if far_: sp = np.minimum(tree.query(q2, k=2, workers=-1)[0][:, 1], .5)[j].reshape(hh, w); real |= near.reshape(hh, w) < sp*.75; rough = real & (sp > .12)     # outside walls have far coarser light than the passages in the same plane
+        if far_: sp = np.minimum(gap(q2), .5)[j].reshape(hh, w); real |= near.reshape(hh, w) < sp*.75; rough = real & (sp > .12)     # outside walls have far coarser light than the passages in the same plane
         at = (q2-lo)/h+8; res = 0
         for src, soft in ((C, 0), (I, .05)):
             pic = src[t][j].reshape(hh, w, 3)
