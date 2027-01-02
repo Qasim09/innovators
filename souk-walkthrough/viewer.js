@@ -272,7 +272,7 @@ function ceiling(h, on) { h.ceil.forEach(function (o) { o.visible = on; }); h.g.
 function setDome(a) { dome.material.uniforms.a.value = a; dome.visible = a > 0; outside(a < 1); W.tower.visible = a < 1 && (!S.home || S.home.real); if (S.home && S.home.real) shell(S.home, a < 1); }
 var STOREY = null;              // the fully built storey, once loaded
 function shell(h, on) {         // inside a real apartment: the rest of its storey around it, and the tower above and below
-  var y = h.g.position.y; plaza(/^w(g|lg)$/.test(h.id)); CUT.constant = /^w([12gm]|lg)$/.test(h.id) ? -1000 : y - .06; /* shop floors bring their own view down the atrium: the plain one of the tower would stand in it */ CUTUP.constant = -(y + (h.m.H || 2.85) + .04); if (!STOREY || h.hall) return; var g = STOREY.g; g.visible = on; if (on) { g.scale.y = 1; g.position.set(0, y, 0); g.updateMatrixWorld(true); without(STOREY, h.m.unit); ceiling(STOREY, true); }
+  var y = h.g.position.y; plaza(/^w([12gm]|lg)$/.test(h.id)); CUT.constant = /^w([12gm]|lg)$/.test(h.id) ? -1000 : y - .06; /* shop floors bring their own view down the atrium: the plain one of the tower would stand in it */ CUTUP.constant = -(y + (h.m.H || 2.85) + .04); if (!STOREY || h.hall) return; var g = STOREY.g; g.visible = on; if (on) { g.scale.y = 1; g.position.set(0, y, 0); g.updateMatrixWorld(true); without(STOREY, h.m.unit); ceiling(STOREY, true); }
 }
 /* the plaza of the outside model runs on under the building: cut out where the ground floor looks down into the atrium */
 var UNDER = [new T.Plane(V(-1, 0, 0), 14.7), new T.Plane(V(1, 0, 0), -60), new T.Plane(V(0, 0, -1), -38), new T.Plane(V(0, 0, 1), 0)];

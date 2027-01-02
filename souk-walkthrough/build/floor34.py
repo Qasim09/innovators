@@ -26,6 +26,9 @@ D['open'] = once(D['open'])
 for n_, r_ in ((14, [64, 76]), (15, [65, 79])) if KEY == '34' else NOTE.get('hinge', ()):          # bedroom doors that opened across the bathroom doorway: hinged on the other side
     for o in L34[n_]['open']:
         if o['k'] == 'door' and sorted(o['r']) == r_: o['s'] = [1-o['s'][0], *o['s'][1:]]
+for n_, r_ in NOTE.get('swing', ()):            # a door that stood open across the next doorway: opens the other way, from its other side
+    for o in L34[n_]['open']:
+        if o['k'] == 'door' and sorted(o['r']) == r_: o['s'] = [1-o['s'][0], -o['s'][1], *o['s'][2:]]
 M = dict(wall=('#e6e0d6',0), accent=('#b7a48c',0), ceil=('#efe9df',0), cap=('#1d2a28',0), floor=('#b59a7c',0), deck=('#80604a',0), tile=('#cfc7ba',0), tiled=('#a89d8e',0), paving=('#b3a491',0), dark=('#2f2d2c',0),
   walnut=('#735540',0), walnutd=('#46352a',0), panel=('#cdbfae',0), plaster=('#ddd3c5',0), cream=('#d8cdbd',0), marble=('#e6dfd6',0), boucle=('#d9cfc0',0), linen=('#e9e3d8',0), taupe=('#8d7a68',0),
   olive=('#6b6a48',0), green=('#1f4438',0), rust=('#a3522b',0), grey=('#77706a',0), charcoal=('#34322f',0), sand=('#bfae93',0), rug=('#cbbfae',0), rugc=('#cbbfae',0), canvas=('#e8dfd0',0), curtain=('#efe8dc',0),
@@ -312,6 +315,8 @@ def frame_room(r, cx, hide):          # stand where the picture is filled by the
     VIEW = NOTE.get('view', {})      # chosen by eye
     if (N, R['id']) in VIEW:
         c, l = (np.array(turn(q)) for q in VIEW[N, R['id']]); i = np.hypot(*(cx-c).T).argmin(); c = cx[i]; r['cam'][0], r['cam'][2] = round(float(c[0]), 3), round(float(-c[1]), 3); r['look'] = [round(float(l[0]), 3), 1.12, round(float(-l[1]), 3)]; print('  ', name_(r), 'new view'); return
+    if (N, R['id']) in NOTE.get('door', ()):        # no room to stand inside: the view from its door
+        c = np.array(rooms[R['cell']]['g'].centroid.coords[0]); o = np.argsort(np.hypot(*(cx-c).T))[:4000]; W_ = shapely.union_all([walls, hide]); L_ = shapely.linestrings(np.stack([cx[o], np.broadcast_to(c, (len(o), 2))], 1)); free_ = ~shapely.intersects(W_, L_); p = cx[o[free_.argmax()]]; l = p+(c-p)/np.linalg.norm(c-p)*2; r['cam'][0], r['cam'][2] = round(float(p[0]), 3), round(float(-p[1]), 3); r['look'] = [round(float(l[0]), 3), 1.0, round(float(-l[1]), 3)]; print('  ', name_(r), 'from the door'); return
     K = .7 if R['type'] in ('bath', 'kitchen') else 1.5; g = rooms[R['cell']]['g']; I = [i for i in R['items'] if i['t'] in ('wardrobe', 'fridge', 'plant', 'shower')]; near_ = walls.union(hide).intersection(g.buffer(.6));
     for i in I: q = np.array(turn([i['x'], i['y']])); near_ = near_.union(Point(q).buffer(.36))
     win = [np.mean([turn(p) for p in o['p']], 0) for o in L34[N]['open'] if (o['k'] == 'win' or o['bal']) and g.distance(Point(np.mean([turn(p) for p in o['p']], 0))) < .35]; main = [np.array(turn([i['x'], i['y']])) for i in R['items'] if i['t'] in ('bed', 'sofa', 'table', 'dining', 'basin', 'vanity', 'counter')]

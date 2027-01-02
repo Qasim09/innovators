@@ -30,22 +30,22 @@ def flats(P, N, C, I):
     from scipy.ndimage import map_coordinates, gaussian_filter
     out = np.zeros_like(C); done = np.zeros(len(P), bool); q = np.round(N*50); off = (P*N).sum(1); _, way = np.unique(q.astype(np.int64), axis=0, return_inverse=True); way = way.ravel()
     o = np.lexsort((off, way)); inv = np.empty(len(P), np.int64); inv[o] = np.cumsum((np.diff(way[o], prepend=-1) != 0) | (np.diff(off[o], prepend=-99) > .0015))-1; cnt = np.bincount(inv)      # one group per plane: same facing, and no gap between their depths
-    if WIDE > .2:          # a big storey has many unrelated things in one plane, a shelf here and a wall forty metres on: every connected piece is its own picture
+    if WIDE:          # a big storey has many unrelated things in one plane, a shelf here and a wall forty metres on: every connected piece is its own picture
         ax = np.abs(N).argmax(1); Q = np.where(ax[:, None] == 0, P[:, [1, 2]], np.where(ax[:, None] == 1, P[:, [0, 2]], P[:, [0, 1]])); inv = pieces(inv, Q); cnt = np.bincount(inv)
     order = np.argsort(inv, kind='stable'); start = np.concatenate([[0], np.cumsum(cnt)])
     clean = lambda a: np.maximum(pyoidn.denoise(np.ascontiguousarray(a, np.float32), hdr=True, filter_type='RTLightmap') if LM else pyoidn.denoise(np.ascontiguousarray(a, np.float32), hdr=True), 0)
     far_ = WIDE > .2; arc = cKDTree(P[bent(N) & (np.abs(N[:, 1]) < .3) & tall(P, N)][::3]) if far_ else None
-    for g in np.flatnonzero(cnt > (70 if far_ else 250)):
+    for g in np.flatnonzero(cnt > (70 if WIDE else 250)):
         t = order[start[g]:start[g+1]]; p = P[t]; n = N[t[0]]; a = np.cross(n, [0, 1, 0] if abs(n[1]) < .9 else [1, 0, 0]); a /= np.linalg.norm(a); b = np.cross(n, a); q2 = np.stack([p@a, p@b], 1); lo = q2.min(0); ext = np.ptp(q2, axis=0)
         if ext.min() < .10: continue
         if far_ and abs(n[1]) < .5 and (ext.min() < .62 and len(t) > 250 or (ext.min() < 1.5 and (bent(n) or arc.query(p[::4])[0].min() < .10))): continue        # strips of a curved wall are blended into each other below
-        tree = cKDTree(q2); gap = lambda a: tree.query(a, k=6, workers=-1)[0][:, 5]/1.42; d = gap(q2[::max(1, len(q2)//4000)]) if WIDE else tree.query(q2[::max(1, len(q2)//4000)], k=2, workers=-1)[0][:, 1]; h = float(np.clip(np.median(d), .006, .6 if far_ else .08)); 
-        if len(t) < 250 and h < .12: continue
+        tree = cKDTree(q2); gap = lambda a: tree.query(a, k=6, workers=-1)[0][:, 5]/1.42; d = gap(q2[::max(1, len(q2)//4000)]) if WIDE else tree.query(q2[::max(1, len(q2)//4000)], k=2, workers=-1)[0][:, 1]; h = float(np.clip(np.median(d), .006, .6 if far_ else .2)); 
+        if len(t) < 250 and h < (.12 if far_ else .05): continue
         w, hh = (np.ceil(ext/h).astype(int)+17)
         if w*hh > 9e6 and not far_: continue
         if w*hh > 9e6: h *= (w*hh/8e6)**.5; w, hh = (np.ceil(ext/h).astype(int)+17)
         X, Y = np.meshgrid((np.arange(w)-8)*h+lo[0], (np.arange(hh)-8)*h+lo[1]); near, j = tree.query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1); real = near.reshape(hh, w) < h*.9; rough = None
-        if far_: sp = np.minimum(gap(q2), .5)[j].reshape(hh, w); real |= near.reshape(hh, w) < sp*.75; rough = real & (sp > .12)     # outside walls have far coarser light than the passages in the same plane
+        if WIDE: sp = np.minimum(gap(q2), .5)[j].reshape(hh, w); real |= near.reshape(hh, w) < sp*.75; rough = real & (sp > (.12 if far_ else .05))     # outside walls have far coarser light than the passages in the same plane
         at = (q2-lo)/h+8; res = 0
         for src, soft in ((C, 0), (I, .05)):
             pic = src[t][j].reshape(hh, w, 3)
@@ -61,7 +61,7 @@ def flats(P, N, C, I):
                 lab, _ = label(real)
                 for i, box in enumerate(find_objects(lab), 1):
                     if (box[0].stop-box[0].start)*h < .8 and (box[1].stop-box[1].start)*h > 1.1: m_ = lab[box] == i; im[box] = np.where(m_[..., None], spread(im[box], m_, (.035/h, .3/h)), im[box])
-            if rough is not None and rough.any(): im = np.where(rough[..., None], spread(im, rough, .8/h), im)
+            if rough is not None and rough.any(): im = np.where(rough[..., None], spread(im, rough, (.8 if far_ else .25)/h), im)
             res = res+np.stack([map_coordinates(im[..., c], [at[:, 1], at[:, 0]], order=1, mode='nearest') for c in range(3)], 1)
         out[t] = res; done[t] = True
     print('  flat surfaces', round(done.mean(), 2), 'of the texels'); return out, done
@@ -87,7 +87,7 @@ def lit(on, hit, pos, fac):
         mid = ((k[j][..., :3]-k[q][:, None, :3])*w[..., None]).sum(1)/np.maximum(n, 1)[:, None]; keep[q] = (n >= 5) & (np.linalg.norm(mid, axis=1) < .3*np.maximum(r, 1e-6))
     out = np.zeros_like(hit); out[hit] = keep; print('  dim texels kept', int(keep.sum()-o.sum()), 'of', len(z)); return out
 def smooth(six, meshes):
-    rgb, ind = six[..., :3], six[..., 3:]; size = rgb.shape[0]; pos, nor, hit, fac = raster(meshes, size); hit &= lit(six.sum(-1) > 0, hit, pos, fac) if WIDE > .2 else six.sum(-1) > 0; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)
+    rgb, ind = six[..., :3], six[..., 3:]; size = rgb.shape[0]; pos, nor, hit, fac = raster(meshes, size); hit &= lit(six.sum(-1) > 0, hit, pos, fac) if WIDE else six.sum(-1) > 0; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)
     Cl, done = flats(P, fac[hit], rgb[hit].astype(np.float32), ind[hit].astype(np.float32)); full_ = hit.copy(); rest = hit.copy(); rest[hit] = ~done; out = rgb.copy(); out[hit] = Cl
     hit = rest; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6); C = rgb[hit].astype(np.float32); n = len(P); rng = np.random.default_rng(1)
     key = np.concatenate([P, N*.22], 1).astype(np.float32)          # different facings are far apart
