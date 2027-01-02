@@ -48,12 +48,12 @@ async function lightmap(name) {
 }
 
 /* ---------- renderer ---------- */
-var canvas = $('#gl'), R, scene = new T.Scene(), cam = new T.PerspectiveCamera(45, 1, .6, 4200), MAXTEX = 4096, composer, bloom, DPR = Math.min(devicePixelRatio || 1, PHONE ? 1.75 : 2);
+var canvas = $('#gl'), R, scene = new T.Scene(), cam = new T.PerspectiveCamera(45, 1, .6, 15000), MAXTEX = 4096, composer, bloom, DPR = Math.min(devicePixelRatio || 1, PHONE ? 1.75 : 2);
 try { R = new T.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opt('shot') }); } catch (e) { fail('This device cannot show 3D graphics. Please try another browser.'); return; }
 MAXTEX = R.capabilities.maxTextureSize; R.toneMapping = T.AgXToneMapping; R.toneMappingExposure = .84; R.info.autoReset = true;
 var WARM = new T.Color('#0a201d'), HAZE = new T.Color(.36, .30, .325);
 R.localClippingEnabled = true; var CUT = new T.Plane(V(0, -1, 0), 1000), CUTSITE = new T.Plane(V(0, -1, 0), 1000), CUTUP = new T.Plane(V(0, 1, 0), -1000);      // everything of the tower above this height is hidden when a floor is open
-scene.background = WARM; scene.fog = new T.Fog(HAZE, 260, 2300);
+scene.background = WARM; scene.fog = new T.Fog(HAZE, 300, 9600);
 
 /* ---------- materials ---------- */
 var TEX = {}, exterior = [], envSky;
@@ -132,10 +132,22 @@ var CLOCK = { value: 0 };
 function build(head, ctx, group) { head.meshes.forEach(function (m) { var o = new T.Mesh(m.g, material(m.mat, ctx)); o.name = m.mat; o.matrixAutoUpdate = false; if (ctx.cut) { o.material.clippingPlanes = ctx.cut; o.material.clipIntersection = true; } o.z = m.z; if (/^glass/.test(m.mat)) o.renderOrder = 5; else if (ctx.out) o.renderOrder = -20; group.add(o); }); return group; }
 function cityMat(name, vs) {
   if (name === 'cbld') return new T.MeshBasicMaterial({ color: new T.Color(vs * 1.45, vs * 1.45, vs * 1.45), map: TEX.city, vertexColors: true });
+  if (name === 'landfar') return farLand(vs);
   if (LAND[name]) return new T.MeshBasicMaterial({ color: new T.Color(vs, vs, vs), map: LAND[name], vertexColors: true, side: T.DoubleSide });
   return new T.MeshBasicMaterial({ color: new T.Color(vs, vs, vs), vertexColors: true, side: T.DoubleSide });
 }
-var LAND = {};
+var LAND = {}, SITE;
+function farLand(vs) {       // the real land as far as the hills: satellite colours, and the lake mirroring the evening sky
+  var m = new T.MeshBasicMaterial({ color: new T.Color(vs, vs, vs), map: LAND.landfar, vertexColors: true, side: T.DoubleSide }), a = SITE.m, b = SITE.box;
+  m.onBeforeCompile = function (p) {
+    Object.assign(p.uniforms, { lake: { value: LAND.lake }, sky: { value: TEX.sky }, box0: { value: new T.Vector2(b[0], b[1]) }, box1: { value: new T.Vector2(b[2] - b[0], b[3] - b[1]) }, org: { value: new T.Vector2(SITE.o[0], SITE.o[1]) }, rowE: { value: new T.Vector2(a[0][0], a[0][1]) }, rowN: { value: new T.Vector2(a[1][0], a[1][1]) } });
+    p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix*vec4(position,1.)).xyz;');
+    p.fragmentShader = p.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D lake, sky; uniform vec2 box0, box1, org, rowE, rowN;\nfloat h2(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }\nfloat wetA = 0.;\nfloat vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 ray = vW-cameraPosition; float far = length(ray); vec2 g = vec2(vW.x,-vW.z), q = g-org, en = vec2(dot(rowE,q),dot(rowN,q)), l = (en-box0)/box1;\n float grain = vn(g*.9)*.5+vn(g*.23)*.5-.5; diffuseColor.rgb *= 1.+grain*.55*(1.-smoothstep(120.,1500.,far));\n if (all(greaterThan(l,vec2(0.))) && all(lessThan(l,vec2(1.)))) { float wet = smoothstep(.38,.62,texture2D(lake,l).r); wetA = wet; vec3 d = ray/far; float rip = vn(vec2(g.x*.012,g.y*.05))*.6+vn(g*.11)*.4; vec3 up = normalize(vec3(d.x,abs(d.y)+.12+.16*rip,d.z)); vec3 s = texture2D(sky,vec2(atan(up.z,up.x)/6.28318530718+.5,max(.002,1.-(.5-asin(up.y)/3.14159265359)*2048./1170.))).rgb; s = s/(1.-.18*s); vec3 deep = vec3(.020,.150,.190); diffuseColor.rgb = mix(diffuseColor.rgb, mix(deep,s,mix(.22,.40,smoothstep(.35,.02,abs(d.y)))), wet); } }')
+      .replace('#include <fog_fragment>', 'float ff = smoothstep(fogNear,fogFar,vFogDepth)*(1.-.65*wetA); gl_FragColor.rgb = mix(gl_FragColor.rgb,fogColor,ff);');
+  };
+  return m;
+}
 async function picture(b64, max) { var t = new T.Texture(shrink(await image(b64, 'image/webp'), Math.min(MAXTEX, max))); t.colorSpace = T.SRGBColorSpace; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; }
 
 /* ---------- world ---------- */
@@ -163,7 +175,7 @@ async function world(tick) {
     Promise.all([geo('tower'), lightmap('tower')]).then(function (r) { build(r[0], { out: 1, cut: [CUT, CUTUP], lm: r[1], scale: r[0].meta.scale }, W.tower); var b = new T.Mesh(raise([[3745, 488, 4375, 488, 4375, 500, 3745, 500], [4], [0, 1, 2, 0, 2, 3]], '#0c2a26', '#0c2a26', 5.56, 7.2), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, clippingPlanes: [CUT, CUTUP], clipIntersection: true })); b.renderOrder = -19; W.tower.add(b); tick(); }),
     Promise.all([geo('site'), lightmap('site')]).then(function (r) { build(r[0], { out: 1, cut: [CUTSITE], lm: r[1], scale: r[0].meta.scale }, W.site); tick(); }),
     geo('trees').then(function (r) { build(r, { out: 1, cut: [CUT, CUTUP], vs: r.meta.vs }, W.trees); tick(); }),
-    Promise.all([geo('city'), load('land').then(async function (d) { LAND.land = await picture(d.near, PHONE ? 2048 : 4096); LAND.landfar = await picture(d.far, 2240); })]).then(function (q) { var r = q[0]; r.meshes.forEach(function (m) { var o = new T.Mesh(m.g, cityMat(m.mat, r.meta.vs)); o.renderOrder = -30; o.matrixAutoUpdate = false; W.city.add(o); }); tick(); })
+    Promise.all([geo('city'), load('land').then(async function (d) { LAND.land = await picture(d.near, PHONE ? 2048 : 4096); LAND.landfar = await picture(d.far, PHONE ? 2048 : 4096); LAND.lake = await picture(d.lake, 2048); SITE = d; $('#pins').innerHTML = ['dam', 'airport'].map(function (k) { return '<div><b>' + SIGHTS[k][1] + '</b><span>' + d.km[k] + ' km away</span></div>'; }).join(''); })]).then(function (q) { var r = q[0]; r.meshes.forEach(function (m) { var o = new T.Mesh(m.g, cityMat(m.mat, r.meta.vs)); o.renderOrder = -30; o.matrixAutoUpdate = false; W.city.add(o); }); tick(); })
   ]);
 }
 var OX = { bed2: 25.0, bed1: 25.6, studio: 34.6 };     // where along the garden front each home sits
@@ -402,7 +414,7 @@ function floorPanel(keep) {
   var li = LV(u), stock = stocked(f);
   if (u) {
     var home = u.kind !== 'shop', name = home ? (f.penthouse ? 'Penthouse ' : 'Apartment ') + u.n : 'Shop ' + u.n;
-    h += '<p class="fl">' + esc(f.name) + '</p><h2>' + esc(name) + '</h2><p class="ar">' + esc((home ? (f.penthouse ? 'Two bed, ' : CFG.homes[u.kind].name.replace(' Apartment', '') + ', ') : '') + size2(li && li.area || u.area)) + (u.extra ? ' plus ' + size2(u.extra) + ' terrace' : '') + '</p>' + unitStock(u) + (!home && F.big ? '<button class="cta" data-a="in">Walk into this shop</button><p class="sm">The shell follows the plan. Shelves and goods only show how it could look.</p>' : '') + (home ? '<button class="cta" data-a="in">Step inside</button><p class="sm">' + (ready(f, u.n) ? 'Opens ' + esc(name.toLowerCase()) + ' with its own layout. Furniture and finishes show our idea of it.' : 'Opens our ' + esc(CFG.homes[u.kind].short.toLowerCase()) + ' show home. The layout of ' + esc(name.toLowerCase()) + ' can differ.') + '</p>' : '') + (li && li.st === 'sold' ? '' : '<a class="' + (home || F.big ? 'ghost' : 'cta') + '" target="_blank" rel="noopener" href="' + esc(CFG.enquireUrl(name + ' (' + (li ? li.code + ', ' : '') + size2(li && li.area || u.area) + ')', f.name)) + '">Ask about ' + esc(name.toLowerCase()) + '</a>') + '<button class="ghost" data-a="none">Show the whole floor</button>' + asOf();
+    h += '<p class="fl">' + esc(f.name) + '</p><h2>' + esc(name) + '</h2><p class="ar">' + esc((home ? (f.penthouse ? 'Two bed, ' : CFG.homes[u.kind].name.replace(' Apartment', '') + ', ') : '') + size2(li && li.area || u.area)) + (u.extra ? ' plus ' + size2(u.extra) + ' terrace' : '') + '</p>' + seen(f, u.n) + unitStock(u) + (!home && F.big ? '<button class="cta" data-a="in">Walk into this shop</button><p class="sm">The shell follows the plan. Shelves and goods only show how it could look.</p>' : '') + (home ? '<button class="cta" data-a="in">Step inside</button><p class="sm">' + (ready(f, u.n) ? 'Opens ' + esc(name.toLowerCase()) + ' with its own layout. Furniture and finishes show our idea of it.' : 'Opens our ' + esc(CFG.homes[u.kind].short.toLowerCase()) + ' show home. The layout of ' + esc(name.toLowerCase()) + ' can differ.') + '</p>' : '') + (li && li.st === 'sold' ? '' : '<a class="' + (home || F.big ? 'ghost' : 'cta') + '" target="_blank" rel="noopener" href="' + esc(CFG.enquireUrl(name + ' (' + (li ? li.code + ', ' : '') + size2(li && li.area || u.area) + ')', f.name)) + '">Ask about ' + esc(name.toLowerCase()) + '</a>') + '<button class="ghost" data-a="none">Show the whole floor</button>' + asOf();
   } else {
     h += '<p class="fl">' + esc(f.name) + '</p><h2>' + esc(f.title) + '</h2>' + (f.text ? '<p>' + esc(f.text) + '</p>' : '') + (F.big ? '<button class="cta" data-a="hall">Walk this floor</button>' : '') + (f.list ? '<ul>' + f.list.map(function (l) { return '<li class="t">' + esc(l) + '</li>'; }).join('') + '</ul>' : '');
     if (stock && kinds.length) h += '<div class="kinds states" role="group" aria-label="Show one status">' + Object.keys(STATE).filter(function (k) { return stock[k]; }).map(function (k) { return '<button data-st="' + k + '" aria-pressed="' + (S.st === k) + '"><i class="' + k + '"></i>' + STATE[k][0] + ' <b>' + stock[k] + '</b></button>'; }).join('') + '</div>';
@@ -518,7 +530,7 @@ function about(h, f) {          // what the panel says about a real apartment or
   return { name: 'Apartment ' + u.n, ar: CFG.homes[u.kind].name.replace(' Apartment', '') + ', ' + size2(a) + (u.extra ? ' plus ' + size2(u.extra) + ' terrace' : ''), stock: l ? '<div class="price">' + pill(l) + (sold ? '' : '<strong>' + (l.price ? crore(l.price) : 'Price on request') + '</strong>') + '</div>' : '', pay: (l && l.price && !sold ? payPlan(l.price) : '') + (l ? asOf() : ''), line: '' };
 }
 function ui() {
-  var f = S.floor, h = S.home; if (!h) return; var c = CFG.homes[h.id] || about(h, f), src = function (r) { var p = (window.SOUK_PICS || {})[h.id]; return p && p[r.id] || 'img/r_' + h.id + '_' + r.id + '.jpg'; };
+  var f = S.floor, h = S.home; if (!h) return; sightButtons(); var c = CFG.homes[h.id] || about(h, f), src = function (r) { var p = (window.SOUK_PICS || {})[h.id]; return p && p[r.id] || 'img/r_' + h.id + '_' + r.id + '.jpg'; };
   $('#plan').textContent = h.hall ? f.walk ? 'Back to the tower' : 'Back to the floor plan' : 'Floor plan'; $('#out').hidden = !h.real || h.hall; $('#panel').className = 'home'; $('#panel').innerHTML = (f.homes && f.homes.length > 1 && !S.from ? '<div class="tabs">' + f.homes.map(function (u) { return '<button data-u="' + u + '" aria-pressed="' + (u === h.id) + '">' + esc(CFG.homes[u].short) + '</button>'; }).join('') + '</div>' : '') + '<p class="fl">' + esc(f.name + (h.real ? '' : S.from ? ', ' + (f.penthouse ? 'penthouse ' : 'apartment ') + S.from.n : ', ' + f.title)) + '</p><h2>' + esc(c.name) + '</h2><p class="ar">' + (h.real ? esc(c.ar) : S.from ? 'Unit ' + S.from.n + ' is ' + size2(S.from.area) + '. This show home is about ' + c.area + ' sq ft' : 'About ' + c.area + ' sq ft with balcony') + '</p>' + (h.real ? c.stock : '<p class="ln">' + esc(c.line) + '</p>') + '<div class="row"><a class="cta" target="_blank" rel="noopener" href="' + esc(CFG.enquireUrl(S.from ? (f.penthouse ? 'penthouse ' : 'apartment ') + S.from.n : c.name, f.name)) + '">Ask about this home</a><button class="ghost" data-a="floor">Back to ' + esc(f.name.toLowerCase()) + '</button></div><ul>' +
     h.rooms.map(function (r) { return '<li><button data-r="' + r.id + '"><img src="' + src(r) + '" alt="" loading="lazy"><span><b>' + esc(r.name) + '</b><small>' + esc(r.dims) + '</small></span></button></li>'; }).join('') + '</ul>' + (c.pay || '');
   $('#strip').innerHTML = h.rooms.map(function (r) { return '<button data-r="' + r.id + '"' + (r.id === S.room ? ' class="on" aria-current="true"' : '') + '><img src="' + src(r) + '" alt=""><span>' + esc(r.name) + '</span></button>'; }).join('');
@@ -540,6 +552,23 @@ var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); 
 /* ---------- walking ---------- */
 function inside(h, x, z) { var g = h.m.walk, i = Math.floor((x - g.x) / g.c), j = Math.floor((z - g.z) / g.c), k = j * g.w + i; return i >= 0 && j >= 0 && i < g.w && j < g.h && !!(h.floor[k >> 3] & (128 >> (k & 7))); }
 function clear(h, a, b) { var n = Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / .04); for (var i = 0; i <= n; i++) if (!inside(h, mix(a[0], b[0], i / n), mix(a[1], b[1], i / n))) return false; return true; }
+/* ---------- what can be seen from a balcony: build/views.js tested every one of them against the building and the land ---------- */
+var SIGHTS = { dam: ['Dam view', 'Dam'], airport: ['Airport view', 'Islamabad International Airport'] };
+function sights(h, f) { var v = ((CFG.views || {})[f.id] || {})[h.real || h.hall ? h.m.unit || 0 : -1]; return h.g && (h.real || h.hall) && v || {}; }
+function seen(f, n) { var v = ((CFG.views || {})[f.id] || {})[n]; return v ? '<p class="seen">' + Object.keys(SIGHTS).filter(function (k) { return v[k]; }).map(function (k) { return '<span>' + SIGHTS[k][0] + '</span>'; }).join('') + '</p>' : ''; }
+function eyeFov(deg) { return clamp(2 * Math.atan(Math.tan(deg * Math.PI / 360) / (innerWidth / innerHeight)) * 180 / Math.PI, 10, 46); }
+function unsight() { if (!S.sight) return; S.sight = null; body.classList.remove('sight'); sightButtons(); }
+function sightButtons() { var v = S.home && S.floor ? sights(S.home, S.floor) : {}; $('#sights').innerHTML = Object.keys(SIGHTS).filter(function (k) { return v[k]; }).map(function (k) { return '<button data-s="' + k + '" aria-pressed="' + (S.sight === k) + '">' + (S.sight === k ? 'Step back' : SIGHTS[k][0]) + '</button>'; }).join(''); }
+async function behold(k) {          // out to the rail, turn to the view, then look closer, as the eye does
+  var h = S.home, v = h && sights(h, S.floor)[k]; if (!v || S.busy || S.view !== 'room') return; if (touring) { touring = 0; $('#tour').textContent = 'Walk me through'; }
+  if (S.sight === k) { unsight(); return flight({ points: [], q: cam.quaternion.clone(), fov: fit(62), time: 1.1 }); }
+  var room = h.rooms.filter(function (r) { return r.id === v[2]; })[0]; S.sight = k; if (room && S.room !== room.id) { S.room = room.id; ui(); scene.environment = roomEnv(h, room.id); } sightButtons(); body.classList.add('sight'); hint('');
+  var me = loc(h, cam.position), at = [v[0], v[1]], P = [me].concat(route(h, snap(h, me), snap(h, at)), [at]), L = 0; P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); });
+  var end = out(h, at[0], EYE, at[1]), pin = V(SITE.pins[k][0], SITE.pins[k][1], SITE.pins[k][2]), q = lookQuat(end, pin);
+  if (L > .15) { await flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: q, fov: fit(62), time: clamp(1.1 + L * .42, 1.3, 7), along: L > 1.6, ease: function (t) { return t * t * (3 - 2 * t); } }); if (S.sight !== k || S.home !== h) return; await wait(CALM ? 0 : 500); if (S.sight !== k || S.home !== h || fly) return; }
+  return flight({ points: [], q: q, fov: eyeFov(22), time: 2.4 });
+}
+function pins() { var b = $('#pins').children, v = S.sight && S.home && S.view === 'room' ? sights(S.home, S.floor) : {}; ['dam', 'airport'].forEach(function (k, i) { var p = v[k] && V(SITE.pins[k][0], SITE.pins[k][1] + (k === 'dam' ? 0 : 6), SITE.pins[k][2]).project(cam), on = p && p.z < 1 && Math.abs(p.x) < .96 && Math.abs(p.y) < .9; b[i].classList.toggle('on', !!on); if (on) b[i].style.transform = 'translate(' + ((p.x + 1) / 2 * innerWidth).toFixed(1) + 'px,' + ((1 - p.y) / 2 * innerHeight).toFixed(1) + 'px)'; }); }
 function snap(h, p) {        // nearest open bit of floor
   if (inside(h, p[0], p[1])) return p; for (var r = .06; r < 3; r += .06) for (var a = 0; a < 24; a++) { var q = [p[0] + r * Math.cos(a * .2618), p[1] + r * Math.sin(a * .2618)]; if (inside(h, q[0], q[1])) return q; } return p;
 }
@@ -553,7 +582,7 @@ function route(h, from, to) {       // shortest way through the doorways, keepin
 function thin(h, P) { var o = [P[0]], i = 0; while (i < P.length - 1) { var j = Math.min(P.length - 1, i + 26); while (j > i + 1 && !clear(h, P[i], P[j])) j--; o.push(P[j]); i = j; } return o; }
 function relax(P) { var o = []; P.forEach(function (p, i) { if (i) { var a = P[i - 1], n = Math.floor(Math.hypot(p[0] - a[0], p[1] - a[1]) / .6); for (var k = 1; k <= n; k++) o.push([mix(a[0], p[0], k / (n + 1)), mix(a[1], p[1], k / (n + 1))]); } o.push(p); }); return o; }
 async function walkTo(id) {
-  var h = S.home, r = h && h[id]; if (!r || S.busy) return; var g = h.g.position, end = out(h, r.cam[0], r.cam[1], r.cam[2]), back = V(Math.sin(h.g.rotation.y), 0, Math.cos(h.g.rotation.y)), was = S.view; S.room = id; ui(); view('room'); hint(PHONE ? '' : walkHint(h));
+  var h = S.home, r = h && h[id]; if (!r || S.busy) return; unsight(); var g = h.g.position, end = out(h, r.cam[0], r.cam[1], r.cam[2]), back = V(Math.sin(h.g.rotation.y), 0, Math.cos(h.g.rotation.y)), was = S.view; S.room = id; ui(); view('room'); hint(PHONE ? '' : walkHint(h));
   scene.environment = roomEnv(h, id);
   if (was === 'plan') {
     var a0 = dome.material.uniforms.a.value, over = V(end.x, g.y + 4.6, end.z).addScaledVector(back, .8);
@@ -592,10 +621,10 @@ canvas.addEventListener('pointermove', function (e) {
   if (S.view === 'room') { var k = cam.fov / 60 * .0042 * (PHONE ? 1.4 : 1); look.vy = dx * k; look.vp = dy * k; look.yaw += look.vy; look.pitch = clamp(look.pitch + look.vp, -1.2, 1.2); }
   else { orbit.vth = -dx * .005; orbit.vph = -dy * .004; orbit.th += orbit.vth; orbit.ph += orbit.vph; bound(); }
 });
-function up(e) { if (!ptr[e.pointerId]) return; delete ptr[e.pointerId]; pinch = 0; if (!Object.keys(ptr).length) canvas.classList.remove('drag'); if (moved < 7 && e.type === 'pointerup' && !fly) { if (S.view === 'tower') { var f = pickFloor(e.clientX, e.clientY, true); if (f) openFloor(f.id); } else if (S.view === 'room') stroll(e.clientX, e.clientY); else if (S.view === 'plan') pickRoom(e.clientX, e.clientY); else if (S.view === 'floor') { var u = pickUnit(e.clientX, e.clientY, true); if (u && u !== S.unit) choose(u.n); } } }
+function up(e) { if (!ptr[e.pointerId]) return; delete ptr[e.pointerId]; pinch = 0; if (!Object.keys(ptr).length) canvas.classList.remove('drag'); if (moved < 7 && e.type === 'pointerup' && !fly) { if (S.view === 'tower') { var f = pickFloor(e.clientX, e.clientY, true); if (f) openFloor(f.id); } else if (S.view === 'room') { if (!S.sight) stroll(e.clientX, e.clientY); } else if (S.view === 'plan') pickRoom(e.clientX, e.clientY); else if (S.view === 'floor') { var u = pickUnit(e.clientX, e.clientY, true); if (u && u !== S.unit) choose(u.n); } } }
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', function () { hover(null); });
 canvas.addEventListener('wheel', function (e) { e.preventDefault(); zoom(Math.exp(clamp(e.deltaY, -120, 120) * .0011)); }, { passive: false });
-function zoom(k) { idle = 0; if (fly) return; if (S.view === 'room') { cam.fov = clamp(cam.fov * k, 30, fit(80)); cam.updateProjectionMatrix(); } else { orbit.r *= k; bound(); } }
+function zoom(k) { idle = 0; if (fly) return; if (S.view === 'room') { cam.fov = clamp(cam.fov * k, S.sight ? 8 : 30, fit(80)); cam.updateProjectionMatrix(); } else { orbit.r *= k; bound(); } }
 function bound() {
   if (S.view === 'plan') { var b = planOrbit(S.home).r; orbit.r = clamp(orbit.r, b * .5, b * 1.35); orbit.ph = clamp(orbit.ph, .05, 1.25); }
   else if (S.view === 'floor' && F) { orbit.r = clamp(orbit.r, 11, narrow() ? 190 : 125); if (S.flat) { orbit.ph = .002; orbit.th = 0; orbit.vth = orbit.vph = 0; } else orbit.ph = clamp(orbit.ph, .05, 1.30); orbit.t.x = clamp(orbit.t.x, F.fit[0] - 13, F.fit[2] + 3); orbit.t.z = clamp(orbit.t.z, F.fit[1] - 53, F.fit[3] - 38); }
@@ -615,7 +644,7 @@ addEventListener('keyup', function (e) { if (MOVE[e.code]) { delete keys[MOVE[e.
 $('#panel').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.r) walkTo(b.dataset.r); else if (b.dataset.u) swap(b.dataset.u); else if (b.dataset.f) openFloor(b.dataset.f); else if (b.dataset.n) choose(+b.dataset.n); else if (b.dataset.k) { S.kind = S.kind === b.dataset.k ? null : b.dataset.k; tint(); floorPanel(true); marks(); } else if (b.dataset.st) { S.st = S.st === b.dataset.st ? null : b.dataset.st; tint(); floorPanel(true); marks(); } else if (b.dataset.go) { var go2 = b.dataset.go.split('|'); jump(go2[0], +go2[1]); } else if (b.dataset.a === '3d') flatten(false); else if (b.dataset.a === '2d') flatten(true); else if (b.dataset.a === 'in') stepInside(S.unit); else if (b.dataset.a === 'roof') walkRoof(S.floor); else if (b.dataset.a === 'hall') walkFloor(); else if (b.dataset.a === 'none') choose(null); else if (b.dataset.a === 'exit') toTower(); else if (b.dataset.a === 'floor') leave(true); else if (b.dataset.a === 'close') closeInfo(); });
 $('#roomunit').addEventListener('click', async function (e) { var b = e.target.closest('button'), n; if (!b || S.busy || fly) return; n = +b.dataset.shop; touring = 0; await leave(true); choose(n); });
 $('#strip').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { touring = 0; walkTo(b.dataset.r); } });
-$('#plan').addEventListener('click', function () { plan(); }); $('#out').addEventListener('click', goOut); $('#tour').addEventListener('click', tour);
+$('#plan').addEventListener('click', function () { plan(); }); $('#out').addEventListener('click', goOut); $('#tour').addEventListener('click', tour); $('#sights').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) behold(b.dataset.s); });
 $('#home').addEventListener('click', function () { if (S.home) leave(); else if (S.view === 'floor') toTower(); else closeInfo(); });
 $('#above').addEventListener('click', function () { if (S.view !== 'tower' || fly) return; var up = orbit.ph > .7, o = towerOrbit(); touched = true; if (up) { o.ph = .36; o.th = .12; o.r = narrow() ? 190 : 150; o.t = V(33, 12, -14); } body.classList.toggle('high', up); go(o, towerFov(), 2.4); $('#above').textContent = up ? 'View from the road' : 'View from above'; }); $('#book').href = CFG.bookUrl;
 document.addEventListener('error', function (e) { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
@@ -648,7 +677,7 @@ function step(dt) {
 function labels() {
   if (S.view !== 'plan' || !S.home) return; var e = $('#labels').children, v; S.home.rooms.forEach(function (r, i) { if (!e[i]) return; v = out(S.home, r.at[0], /^balcony/.test(r.id) ? .3 : 1.4, r.at[1]).project(cam); e[i].style.transform = 'translate(-50%,-50%) translate(' + ((v.x + 1) / 2 * innerWidth).toFixed(1) + 'px,' + ((1 - v.y) / 2 * innerHeight).toFixed(1) + 'px)'; });
 }
-function draw() { if (composer) composer.render(); else R.render(scene, cam); labels(); if (S.view === 'floor') placeMarks(); }
+function draw() { if (composer) composer.render(); else R.render(scene, cam); labels(); pins(); if (S.view === 'floor') placeMarks(); }
 function frame(t) {
   requestAnimationFrame(frame); if (document.hidden) { last = t; return; } var raw = (t - last) / 1000; last = t; step(Math.min(raw, .05)); draw();
   /* lower the resolution on devices that cannot keep up */
@@ -664,6 +693,6 @@ async function start() {
   if (window.SOUK_LIVE) { SOUK_LIVE.on(restock); restock(); }
   setTimeout(function () { home('bed1').catch(function () {}); }, 4000);
 }
-window.SOUK_VIEWER = { loc: loc, out: out, walkFloor: walkFloor, walkRoof: walkRoof, knock: knock, goOut: goOut, doorAt: doorAt, get STOREY() { return STOREY; }, choose: choose, flatten: flatten, stepInside: stepInside, toTower: toTower, CUT: CUT, get F() { return F; }, S: S, cam: cam, R: R, scene: scene, W: W, homes: homes, enter: enter, walkTo: walkTo, plan: plan, openFloor: openFloor, clear: clear, inside: inside, route: route, snap: snap, home: home, roomQuat: roomQuat, step: step, draw: draw, setDome: setDome, get flying() { return !!fly; }, get orbit() { return orbit; } };
+window.SOUK_VIEWER = { behold: behold, get SITE() { return SITE; }, T: T, loc: loc, out: out, walkFloor: walkFloor, walkRoof: walkRoof, knock: knock, goOut: goOut, doorAt: doorAt, get STOREY() { return STOREY; }, choose: choose, flatten: flatten, stepInside: stepInside, toTower: toTower, CUT: CUT, get F() { return F; }, S: S, cam: cam, R: R, scene: scene, W: W, homes: homes, enter: enter, walkTo: walkTo, plan: plan, openFloor: openFloor, clear: clear, inside: inside, route: route, snap: snap, home: home, roomQuat: roomQuat, step: step, draw: draw, setDome: setDome, get flying() { return !!fly; }, get orbit() { return orbit; } };
 start();
 })();
