@@ -12,6 +12,8 @@ Every floor is built in full, from Basement 2 to the rooftop:
 - **B1 and B2**: every parking bay on the sheet, the ramps, lifts and stairs.
 - **Rooftop**: pool, sky lounge, event lawn, BBQ pods and garden.
 
+**Getting around.** Small glowing arrows stand at every doorway, shop and way ahead: tap one to walk there. On a phone, hold the forward button to walk (a short tap keeps walking), turn with the side buttons or by dragging, and press the middle one to stop. With a keyboard: arrow keys or WASD, Space to stop.
+
 Open `index.html` (double-click works, no server needed) or put this folder on the website.
 
 ## Add it to the website
@@ -62,6 +64,7 @@ FLOOR=67 ./bake34.sh; FLOOR=67 sh thumbs34.sh
 FLOOR=g UNITS=floor ./bake34.sh; FLOOR=g sh thumbs34.sh hall
 node walktest.js hall 1 2 3  # the same for the passages and apartments 1, 2 and 3
 node walktest.js             # walks between every pair of rooms and checks nobody passes through a wall
+node guide.js                # where the walking arrows stand (writes data/guide.js); run again when a plan changes
 node uitest.js               # uses the page like a visitor and counts the units on every floor
 ```
 

@@ -257,7 +257,7 @@ function flight(o) {
   if (fly && fly.done) { var d0 = fly.done; fly = null; d0(false); }
   return new Promise(function (done) {
     var P = [cam.position.clone()].concat(o.points).filter(function (p, i, a) { return !i || p.distanceTo(a[i - 1]) > .02; });
-    fly = { c: P.length > 1 ? new T.CatmullRomCurve3(P, false, 'centripetal') : null, p: P[P.length - 1], q0: cam.quaternion.clone(), q1: o.q, f0: cam.fov, f1: o.fov, T: CALM ? .35 : o.time, t: 0, along: o.along && P.length > 1, at: (o.at || []).slice(), done: done, ease: o.ease || smooth, step: o.step };
+    fly = { c: P.length > 1 ? new T.CatmullRomCurve3(P, false, 'centripetal') : null, p: P[P.length - 1], q0: cam.quaternion.clone(), q1: o.q, f0: cam.fov, f1: o.fov, T: CALM ? .35 : o.time, t: 0, along: o.along && P.length > 1, at: (o.at || []).slice(), done: done, ease: o.ease || smooth, step: o.step, walk: !!o.walk, dy: 0, dp: 0 };
   });
 }
 function stepFly(dt) {
@@ -266,6 +266,7 @@ function stepFly(dt) {
   if (f.c) f.c.getPointAt(clamp(s, 0, 1), cam.position); else cam.position.copy(f.p);
   if (f.along) { var a = f.c.getPointAt(clamp(s - .04, 0, .999)), b = f.c.getPointAt(clamp(s + .10, .001, 1)), w = dirQuat(yawTo(a, b), -.03), q = f.q0.clone().slerp(w, smooth(s / .22)); cam.quaternion.copy(q.slerp(f.q1, smooth((s - .62) / .38))); }
   else cam.quaternion.copy(f.q0).slerp(f.q1, s);
+  if (f.dy || f.dp) { var e = new T.Euler().setFromQuaternion(cam.quaternion, 'YXZ'); cam.quaternion.copy(dirQuat(e.y + f.dy, clamp(e.x + f.dp, -1.2, 1.2))); }      // the visitor looks around on the way
   cam.fov = mix(f.f0, f.f1, s); cam.updateProjectionMatrix(); if (f.step) f.step(s);
   if (f.t >= 1) { fly = null; f.done(true); }
 }
@@ -293,7 +294,7 @@ function floorOrbit(F, flat) {      // the same for a whole floor
 }
 
 /* ---------- screens ---------- */
-function view(v) { S.view = v; if (v !== 'tower') { body.classList.remove('high'); $('#above').textContent = 'View from above'; } body.dataset.view = v; idle = 0; }
+function view(v) { S.view = v; if (v !== 'room') { keys = {}; PADS.held = null; } if (v !== 'tower') { body.classList.remove('high'); $('#above').textContent = 'View from above'; } body.dataset.view = v; idle = 0; }
 function hint(t) { $('#hint').textContent = t; }
 function veil(a, ms) { var e = $('#veil'); e.style.transition = 'opacity ' + ms + 'ms'; e.style.opacity = a; }
 function outside(on) { ['tower', 'site', 'trees', 'city'].forEach(function (k) { W[k].visible = on; }); sky.visible = on; }
@@ -476,10 +477,11 @@ async function walkRoof(f) {            // a storey without a plan sheet: straig
   await flight({ points: [cam.position.clone().lerp(a, .5).add(V(0, 4, 0)), d], q: lookQuat(d, a), fov: 50, time: 1.9, ease: function (t) { return t * t * (1.6 - .6 * t); }, at: [[.62, function () { veil(1, 380); }]] });
   S.from = null; arrive(h, f, V(r.cam[0], EYE, r.cam[2]), V(r.look[0], r.look[1], r.look[2]), r);
 }
-function walkHint(h) { return h.m.shops ? 'Click a shop to walk in. Click the floor or use the arrow keys to walk.' : h.hall && h.m.doors.length ? 'Click a front door to go in. Click the floor or use the arrow keys to walk.' : 'Drag to look around. Click the floor or use the arrow keys to walk.'; }
+function walkHint(h) { if (coached) return ''; coached = true; setTimeout(function () { hint(''); }, 9000); return PHONE || TOUCH ? 'Tap an arrow to walk there, or hold the forward button. Drag to look around.' : 'Click an arrow to walk there, or use the arrow keys. Drag to look around, Space to stop.'; }
+var coached = false, TOUCH = matchMedia('(pointer:coarse)').matches;
 function arrive(h, f, at, to, r) {      // stand inside h, in its own axes
   seat(h, f); if (S.home && S.home !== h) S.home.g.visible = false; S.home = h; trim(h); S.floor = f; near(.05); if (h.hall) { without(h, 0); paintPlates(h, f); } h.g.visible = true; outside(true); setDome(0); ceiling(h, true);
-  var p = out(h, at.x, at.y, at.z); cam.position.copy(p); cam.quaternion.copy(lookQuat(p, out(h, to.x, to.y, to.z))); cam.fov = fit(r ? r.fov || 66 : 66); cam.updateProjectionMatrix(); setLook(cam.quaternion); S.room = r ? r.id : null; view('room'); hint(PHONE ? '' : walkHint(h));
+  var p = out(h, at.x, at.y, at.z); cam.position.copy(p); cam.quaternion.copy(lookQuat(p, out(h, to.x, to.y, to.z))); cam.fov = fit(r ? r.fov || 66 : 66); cam.updateProjectionMatrix(); setLook(cam.quaternion); S.room = r ? r.id : null; view('room'); hint(walkHint(h));
   if (r) { scene.environment = roomEnv(h, r.id); ui(); } else whereAmI(); veil(0, 600); var v = $('#veil'); setTimeout(function () { v.style.background = ''; }, 650); S.busy = false;
 }
 function doorAt(px, py) {               // the front door under the pointer
@@ -493,15 +495,16 @@ function doorTip(x, y) {
 }
 function unitOf(f, n) { var i = CFG.units[f.plan][n]; return { n: n, kind: i[0], area: i[1], extra: i[2] }; }
 async function knock(d) {               // walk up to the door, then stand in the apartment behind it
-  if (S.busy || fly) return; $('#tip').classList.remove('on'); touring = 0; if (d.shop) return walkIn(d); if (!ready(S.floor, d.n)) { await leave(true); return choose(d.n); } S.busy = true; body.classList.add('busy'); var h = S.home, f = S.floor, g, job = home('a' + S.floor.plan + '_' + d.n), me = loc(h, cam.position), to = snap(h, [d.at[0] + d.out[0] * 1.15, d.at[1] + d.out[1] * 1.15]), P = route(h, snap(h, me), to), L = 0; job.catch(function () {}); P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); });
-  var eye = out(h, to[0], EYE, to[1]); await flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: lookQuat(eye, out(h, d.at[0], EYE - .1, d.at[1])), fov: fit(62), along: L > 2, time: clamp(.9 + L * .4, 1, 5), ease: function (t) { return t * t * (3 - 2 * t); } });
+  if (S.busy || fly) return; $('#tip').classList.remove('on'); endTour(); if (d.shop) return walkIn(d); if (!ready(S.floor, d.n)) { await leave(true); return choose(d.n); } S.busy = true; body.classList.add('busy'); var h = S.home, f = S.floor, g, job = home('a' + S.floor.plan + '_' + d.n), me = loc(h, cam.position), to = snap(h, [d.at[0] + d.out[0] * 1.15, d.at[1] + d.out[1] * 1.15]), P = route(h, snap(h, me), to), L = 0; job.catch(function () {}); P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); });
+  var went, eye = out(h, to[0], EYE, to[1]); await flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: lookQuat(eye, out(h, d.at[0], EYE - .1, d.at[1])), fov: fit(62), along: L > 2, walk: true, time: clamp(.9 + L * .4, 1, 5), ease: function (t) { return t * t * (3 - 2 * t); } }).then(function (there) { went = there; });
+  if (!went) { S.busy = false; body.classList.remove('busy'); return; }      // stopped on the way to the door
   try { g = await job; } catch (e) { S.busy = false; body.classList.remove('busy'); hint('That home did not load. Check your connection and try again.'); return; } body.classList.remove('busy');
   var v = $('#veil'); v.style.background = '#0a201d'; veil(1, 320); await wait(CALM ? 60 : 340); S.from = unitOf(f, d.n); seat(g, f); var e = g.m.entry, r = nearest(g, e), n = g.g.worldToLocal(V(d.at[0] - d.out[0] * 1.1, 0, d.at[1] - d.out[1] * 1.1)), s = snap(g, [n.x, n.z]), way = route(g, s, [r.cam[0], r.cam[2]]), q = way[Math.min(2, way.length - 1)]; if (Math.hypot(q[0] - s[0], q[1] - s[1]) < .8) q = [r.look[0], r.look[2]];
   arrive(g, f, V(s[0], EYE, s[1]), V(q[0], EYE - .12, q[1]), null);
 }
 async function walkIn(d) {              // into a shop, which is part of the storey itself
   var h = S.home, me = snap(h, loc(h, cam.position)), to = snap(h, [d.at[0] - d.out[0] * .75, d.at[1] - d.out[1] * .75]), P = route(h, me, to), L = 0; P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); });
-  var eye = out(h, to[0], EYE, to[1]); await flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: lookQuat(eye, out(h, to[0] - d.out[0] * 2, EYE - .16, to[1] - d.out[1] * 2)), fov: fit(74), along: L > 3, time: clamp(1 + L * .4, 1.2, 6), ease: function (t) { return t * t * (3 - 2 * t); } }); whereAmI();
+  var eye = out(h, to[0], EYE, to[1]); await flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: lookQuat(eye, out(h, to[0] - d.out[0] * 2, EYE - .16, to[1] - d.out[1] * 2)), fov: fit(74), along: L > 3, walk: true, time: clamp(1 + L * .4, 1.2, 6), ease: function (t) { return t * t * (3 - 2 * t); } }); whereAmI();
 }
 function shopAt(h, p) {                 // the shop around a point of the storey
   if (!h.m.shops || !h.units) return null; var x = (p[0] + 5) * 100, y = (p[1] + 45.6) * 100;
@@ -513,7 +516,7 @@ function shopCard(u) {                  // its number, size, status and price, w
 }
 function nearest(h, p) { var b = h.rooms[0], d = 1e9; h.rooms.forEach(function (r) { var e = Math.hypot(r.cam[0] - p[0], r.cam[2] - p[1]); if (e < d) { d = e; b = r; } }); return b; }
 async function goOut() {                // from an apartment back to the corridor
-  var g = S.home; if (S.busy || !g || !g.real || g.hall) return; S.busy = true; touring = 0; var f = S.floor, h = STOREY, d = h.m.doors.filter(function (x) { return x.n === g.m.unit; })[0], v = $('#veil'); if (fly) { var k = fly.done; fly = null; k(false); } v.style.background = '#0a201d'; veil(1, 320); await wait(CALM ? 60 : 340); S.from = null;
+  var g = S.home; if (S.busy || !g || !g.real || g.hall) return; S.busy = true; endTour(); var f = S.floor, h = STOREY, d = h.m.doors.filter(function (x) { return x.n === g.m.unit; })[0], v = $('#veil'); if (fly) { var k = fly.done; fly = null; k(false); } v.style.background = '#0a201d'; veil(1, 320); await wait(CALM ? 60 : 340); S.from = null;
   var s = snap(h, [d.at[0] + d.out[0] * 1.2, d.at[1] + d.out[1] * 1.2]), b = [d.out[1], -d.out[0]], far = [1, -1].map(function (k) { for (var i = 0; i < 14 && inside(h, s[0] + b[0] * k * i * .5, s[1] + b[1] * k * i * .5); i++); return i * k; }), m = far[0] >= -far[1] ? far[0] : far[1]; arrive(h, f, V(s[0], EYE, s[1]), V(s[0] + b[0] * m, EYE - .08, s[1] + b[1] * m), null);
 }
 function front(h) { return h.real ? h.lounge || h.bed || h.rooms[0] : h.id === 'bed2' ? h.bed1 : h.living; }
@@ -537,7 +540,7 @@ async function enter(f, unit, room) {
 }
 function roomQuat(h, r) { return lookQuat(out(h, r.cam[0], r.cam[1], r.cam[2]), out(h, r.look[0], r.look[1], r.look[2])); }
 function plan() {
-  if (S.home.hall) return leave(true); var h = S.home, a0 = dome.material.uniforms.a.value; touring = 0; S.room = null; ui(); view('plan'); ceiling(h, false); orbit = planOrbit(h); var p = orbitPos(orbit); hint('Drag to turn the plan. Choose a room to walk in.');
+  if (S.home.hall) return leave(true); var h = S.home, a0 = dome.material.uniforms.a.value; endTour(); S.room = null; ui(); view('plan'); ceiling(h, false); orbit = planOrbit(h); var p = orbitPos(orbit); hint('Drag to turn the plan. Choose a room to walk in.');
   var up = cam.position.clone(); up.y += 5; up.lerp(p, .25);
   return flight({ points: [up, p], q: lookQuat(p, orbit.t), fov: narrow() ? 46 : 36, time: 2.5, step: function (s) { setDome(clamp(mix(a0, 1, s * 2.2), 0, 1)); } });
 }
@@ -559,7 +562,7 @@ async function swap(unit) {
   orbit = planOrbit(h); cam.position.copy(orbitPos(orbit)); cam.quaternion.copy(lookQuat(cam.position, orbit.t)); ui(); veil(0, 420); setTimeout(function () { v.style.background = ''; }, 460); S.busy = false;
 }
 async function leave(up) {
-  if (S.busy || !S.home) return; S.busy = true; touring = 0; var h = S.home, f = S.floor, v = $('#veil'); view('fly'); v.style.background = '#0a201d'; veil(1, 380); await wait(400);
+  if (S.busy || !S.home) return; S.busy = true; endTour(); var h = S.home, f = S.floor, v = $('#veil'); view('fly'); v.style.background = '#0a201d'; veil(1, 380); await wait(400);
   h.g.visible = false; if (h.real) unshell(); var ox = h.real ? h.m.pos[0] : OX[h.id]; S.home = null; S.room = null; S.floor = null; setDome(0); outside(true); scene.environment = envSky; S.from = null; near(.6); if (up && f.walk) { S.busy = false; CUT.constant = 1000; cam.position.set(46, 66, 26); cam.fov = 46; cam.quaternion.copy(lookQuat(cam.position, V(38, 33, -12))); view('tower'); openFloor(f.id); await wait(60); veil(0, 700); setTimeout(function () { v.style.background = ''; }, 750); return; } if (up) { S.busy = false; await floorView(f, true); await wait(60); veil(0, 600); setTimeout(function () { v.style.background = ''; }, 650); return; } CUT.constant = 1000; cam.position.set(ox + 6, f.y0 + 3, 26); cam.fov = 46; cam.quaternion.copy(lookQuat(cam.position, V(ox + 3, f.y0 + 2, 0))); veil(0, 700); view('tower'); hint(TOWERHINT); S.busy = false;
   await go(towerOrbit(), towerFov(), 3); v.style.background = '';
 }
@@ -576,12 +579,12 @@ function eyeFov(deg) { return clamp(2 * Math.atan(Math.tan(deg * Math.PI / 360) 
 function unsight() { if (!S.sight) return; S.sight = null; body.classList.remove('sight'); sightButtons(); }
 function sightButtons() { var v = S.home && S.floor ? sights(S.home, S.floor) : {}; $('#sights').innerHTML = Object.keys(SIGHTS).filter(function (k) { return v[k]; }).map(function (k) { return '<button data-s="' + k + '" aria-pressed="' + (S.sight === k) + '">' + (S.sight === k ? 'Step back' : SIGHTS[k][0]) + '</button>'; }).join(''); }
 async function behold(k) {          // out to the rail, turn to the view, then look closer, as the eye does
-  var h = S.home, v = h && sights(h, S.floor)[k]; if (!v || S.busy || S.view !== 'room') return; if (touring) { touring = 0; $('#tour').textContent = 'Walk me through'; }
+  var h = S.home, v = h && sights(h, S.floor)[k]; if (!v || S.busy || S.view !== 'room') return; if (touring) endTour();
   if (S.sight === k) { unsight(); return flight({ points: [], q: cam.quaternion.clone(), fov: fit(62), time: 1.1 }); }
   var room = h.rooms.filter(function (r) { return r.id === v[2]; })[0]; S.sight = k; if (room && S.room !== room.id) { S.room = room.id; ui(); scene.environment = roomEnv(h, room.id); } sightButtons(); body.classList.add('sight'); hint('');
   var me = loc(h, cam.position), at = [v[0], v[1]], P = [me].concat(route(h, snap(h, me), snap(h, at)), [at]), L = 0; P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); });
   var end = out(h, at[0], EYE, at[1]), pin = V(SITE.pins[k][0], SITE.pins[k][1], SITE.pins[k][2]), q = lookQuat(end, pin);
-  if (L > .15) { await flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: q, fov: fit(62), time: clamp(1.1 + L * .42, 1.3, 7), along: L > 1.6, ease: function (t) { return t * t * (3 - 2 * t); } }); if (S.sight !== k || S.home !== h) return; await wait(CALM ? 0 : 500); if (S.sight !== k || S.home !== h || fly) return; }
+  if (L > .15) { await flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: q, fov: fit(62), time: clamp(1.1 + L * .42, 1.3, 7), along: L > 1.6, walk: true, ease: function (t) { return t * t * (3 - 2 * t); } }); if (S.sight !== k || S.home !== h) return; await wait(CALM ? 0 : 500); if (S.sight !== k || S.home !== h || fly) return; }
   return flight({ points: [], q: q, fov: eyeFov(22), time: 2.4 });
 }
 function pins() { var b = $('#pins').children, v = S.sight && S.home && S.view === 'room' ? sights(S.home, S.floor) : {}; ['dam', 'airport'].forEach(function (k, i) { var p = v[k] && V(SITE.pins[k][0], SITE.pins[k][1] + (k === 'dam' ? 0 : 6), SITE.pins[k][2]).project(cam), on = p && p.z < 1 && Math.abs(p.x) < .96 && Math.abs(p.y) < .9; b[i].classList.toggle('on', !!on); if (on) b[i].style.transform = 'translate(' + ((p.x + 1) / 2 * innerWidth).toFixed(1) + 'px,' + ((1 - p.y) / 2 * innerHeight).toFixed(1) + 'px)'; }); }
@@ -598,28 +601,81 @@ function route(h, from, to) {       // shortest way through the doorways, keepin
 function thin(h, P) { var o = [P[0]], i = 0; while (i < P.length - 1) { var j = Math.min(P.length - 1, i + 26); while (j > i + 1 && !clear(h, P[i], P[j])) j--; o.push(P[j]); i = j; } return o; }
 function relax(P) { var o = []; P.forEach(function (p, i) { if (i) { var a = P[i - 1], n = Math.floor(Math.hypot(p[0] - a[0], p[1] - a[1]) / .6); for (var k = 1; k <= n; k++) o.push([mix(a[0], p[0], k / (n + 1)), mix(a[1], p[1], k / (n + 1))]); } o.push(p); }); return o; }
 async function walkTo(id) {
-  var h = S.home, r = h && h[id]; if (!r || S.busy) return; unsight(); var g = h.g.position, end = out(h, r.cam[0], r.cam[1], r.cam[2]), back = V(Math.sin(h.g.rotation.y), 0, Math.cos(h.g.rotation.y)), was = S.view; S.room = id; ui(); view('room'); hint(PHONE ? '' : walkHint(h));
+  var h = S.home, r = h && h[id]; if (!r || S.busy) return; unsight(); var g = h.g.position, end = out(h, r.cam[0], r.cam[1], r.cam[2]), back = V(Math.sin(h.g.rotation.y), 0, Math.cos(h.g.rotation.y)), was = S.view; S.room = id; ui(); view('room'); hint(walkHint(h));
   scene.environment = roomEnv(h, id);
   if (was === 'plan') {
     var a0 = dome.material.uniforms.a.value, over = V(end.x, g.y + 4.6, end.z).addScaledVector(back, .8);
     return flight({ points: [cam.position.clone().lerp(over, .5).add(V(0, 1.2, 0)), over, V(end.x, g.y + 2.6, end.z).addScaledVector(back, .1), end], q: roomQuat(h, r), fov: fit(r.fov), time: 2.7, step: function (s) { setDome(clamp(mix(a0, 0, (s - .35) * 2.4), 0, 1)); }, at: [[.80, function () { ceiling(h, true); setDome(0); }]] });
   }
   setDome(0); ceiling(h, true); var me = loc(h, cam.position), aim = [r.cam[0], r.cam[2]], P = [me].concat(route(h, snap(h, me), snap(h, aim)), [aim]); var L = 0; P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); });
-  return flight({ points: relax(P).slice(1).map(function (p, i, a) { return out(h, p[0], i === a.length - 1 ? r.cam[1] : EYE, p[1]); }), q: roomQuat(h, r), fov: fit(r.fov), time: clamp(1.1 + L * .42, 1.5, h.hall ? 14 : 7), along: L > 1.6, ease: function (t) { return t * t * (3 - 2 * t); } });
+  return flight({ points: relax(P).slice(1).map(function (p, i, a) { return out(h, p[0], i === a.length - 1 ? r.cam[1] : EYE, p[1]); }), q: roomQuat(h, r), fov: fit(r.fov), time: clamp(1.1 + L * .42, 1.5, h.hall ? 14 : 7), along: L > 1.6, walk: true, ease: function (t) { return t * t * (3 - 2 * t); } });
+}
+/* Stop: whatever is walking stands still at once, where it is */
+function halt() {
+  var on = touring || fly && fly.walk || Object.keys(keys).length; endTour(); keys = {}; PADS.held = null; if (fly && fly.walk) { var d = fly.done; fly = null; setLook(cam.quaternion); if (S.sight) unsight(); d(false); } look.vy = look.vp = 0; if (on) whereAmI(); return !!on;
 }
 var touring = 0;
+function endTour() { touring = 0; $('#tour').textContent = 'Walk me through'; }
 async function tour() {
-  if (touring) { touring = 0; $('#tour').textContent = 'Walk me through'; return; }
+  if (touring) return halt(); if (S.busy || !S.home) return; if (fly && fly.walk) halt();
   var h = S.home, my = touring = Date.now(), i = Math.max(0, h.rooms.findIndex(function (r) { return r.id === S.room; })); $('#tour').textContent = 'Stop the walk';
-  for (var n = 0; n < h.rooms.length && touring === my; n++) { i = (i + 1) % h.rooms.length; await walkTo(h.rooms[i].id); if (touring !== my) break; var t0 = performance.now(), y0 = look.yaw; while (touring === my && performance.now() - t0 < 2600) { if (!CALM) look.yaw = y0 + .16 * Math.sin((performance.now() - t0) / 2600 * Math.PI); await wait(16); } }
-  if (touring === my) touring = 0; $('#tour').textContent = 'Walk me through';
+  for (var n = 0; n < h.rooms.length && touring === my; n++) { i = (i + 1) % h.rooms.length; await walkTo(h.rooms[i].id); if (touring !== my) return; var t0 = performance.now(), y0 = 0; while (touring === my && performance.now() - t0 < 2600) { if (!CALM && !Object.keys(ptr).length) { var y1 = .16 * Math.sin((performance.now() - t0) / 2600 * Math.PI); look.yaw += y1 - y0; y0 = y1; } await wait(16); } }
+  if (touring === my) endTour();
 }
+
+/* ---------- guidance: an arrow with a name on every way out of here (build/guide.js knows the doorways) ---------- */
+var GUIDE = { key: '', list: [], t: 0 }, PADS = { held: null, t: 0, still: 0 };
+function within(p, q) { for (var c = false, n = q.length, i = 0, j = n - 2; i < n; j = i, i += 2) if ((q[i + 1] > p[1]) !== (q[j + 1] > p[1]) && p[0] < (q[j] - q[i]) * (p[1] - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) c = !c; return c; }
+function ways(h, me) {                // [key, name, small print, x, z, height, what a click does]
+  var g = (window.SOUK_GUIDE || {})[h.id], o = [], far = function (x, z) { return Math.hypot(x - me[0], z - me[1]); };
+  if (h.hall) {
+    var shop = shopAt(h, me), spots = [], lim = small() ? 3 : 5, fl = S.floor;
+    h.m.doors.map(function (d) { return { d: d, far: far(d.at[0], d.at[1]) }; }).filter(function (e) { return e.far < 11; }).sort(function (a, b) { return a.far - b.far; }).forEach(function (e) {
+      var d = e.d; if (o.length >= lim) return; if (shop && d.n === shop.n) { o.push(['d' + d.n, 'Passage', '', d.at[0], d.at[1], 1.25, function () { strollTo([d.at[0] + d.out[0] * 1.3, d.at[1] + d.out[1] * 1.3]); }]); return; }
+      var s = (me[0] - d.at[0]) * d.out[0] + (me[1] - d.at[1]) * d.out[1]; if (shop || s < .5 || s / e.far < .17 || !clear(h, me, snap(h, [d.at[0] + d.out[0] * .7, d.at[1] + d.out[1] * .7]))) return;
+      var l = window.SOUK_LIVE ? SOUK_LIVE.get(fl.id, d.n) : null; o.push(['d' + d.n, (d.shop ? 'Shop ' : fl.penthouse ? 'Penthouse ' : 'Apartment ') + d.n, l ? pill(l) : '', d.at[0], d.at[1], 1.3, function () { knock(d); }]);
+    });
+    if (!shop) { h.rooms.forEach(function (r) { spots.push([r.cam[0], r.cam[2], r.name, r.id]); }); (g ? g.p : []).forEach(function (p) { spots.push(p); }); }
+    var took = []; spots.map(function (p) { return { p: p, far: far(p[0], p[1]) + (p[3] ? -2 : 0) }; }).filter(function (e) { return e.far > 1.6 && e.far < 18; }).sort(function (a, b) { return a.far - b.far; }).forEach(function (e) {
+      var p = e.p, a = Math.atan2(p[0] - me[0], p[1] - me[1]); if (took.length >= 3 || took.some(function (b) { return Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < .6; }) || !clear(h, me, p)) return; took.push(a);
+      var here = h[S.room], same = !p[3] && here && here.name === p[2]; o.push(['p' + p[0] + ',' + p[1], same ? '' : p[2], '', p[0], p[1], .12, function () { if (p[3]) walkTo(p[3]); else strollTo([p[0], p[1]]); }]);
+    });
+    return o;
+  }
+  if (!g) { h.rooms.forEach(function (r) { if (r.id !== S.room && clear(h, me, snap(h, [r.cam[0], r.cam[2]]))) o.push([r.id, r.name, '', r.at[0], r.at[1], 1.2, function () { walkTo(r.id); }]); }); return o; }
+  var cell = g.c.filter(function (c) { return within(me, c[1]); })[0], id = cell ? cell[0] : null; if (!id) { var b = 1e9; g.d.forEach(function (d) { var e = far(d[0], d[1]); if (e < b) { b = e; id = d[3] === 'out' || b < .35 && d[3] !== 'balcony' ? d[2] : 'balcony'; } }); }
+  var door = Math.min.apply(null, g.d.filter(function (d) { return d[3] === id; }).map(function (d) { return far(d[0], d[1]); }));
+  g.d.forEach(function (d, i) {
+    var to = d[2] === id ? d[3] : d[3] === id ? d[2] : null, e = far(d[0], d[1]); if (!to || e > 14 || id === 'balcony' && e > door && !clear(h, me, snap(h, [d[0], d[1]]))) return; var r = h[to];
+    o.push(['d' + i, to === 'out' ? 'Corridor' : r.name, '', d[0], d[1], 1.25, to === 'out' ? goOut : function () { walkTo(to); }]);
+  });
+  return o;
+}
+function guides(dt) {
+  var box = $('#guides'), h = S.home, on = S.view === 'room' && h && !S.busy && !S.sight && !(fly && fly.walk) && !touring; box.classList.toggle('on', !!on); body.classList.toggle('walking', S.view === 'room' && !!(touring || fly && fly.walk || PADS.held === 'auto')); if (!on) { GUIDE.t = 0; return; }
+  var me = loc(h, cam.position); GUIDE.t -= dt; if (GUIDE.t <= 0 || !GUIDE.me || GUIDE.h !== h || Math.hypot(GUIDE.me[0] - me[0], GUIDE.me[1] - me[1]) > .4) {
+    GUIDE.t = .3; GUIDE.me = me; GUIDE.h = h; GUIDE.card = $('#room').getBoundingClientRect(); var list = ways(h, me), key = h.id + '|' + list.map(function (w) { return w[0] + w[1] + (w[2] ? 1 : 0); }).join('|'); GUIDE.list = list;
+    if (key !== GUIDE.key) { GUIDE.key = key; var old = {}; [].forEach.call(box.children, function (b) { old[b.dataset.k] = b; }); list.forEach(function (w, i) { var k = h.id + w[0], b = old[k], t = '<i></i>' + (w[1] ? '<b>' + esc(w[1]) + w[2] + '</b>' : ''); delete old[k]; if (!b) { b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.style.setProperty('--n', (i % 4) * -.35 + 's'); } if (b.innerHTML !== t) b.innerHTML = t; b.className = w[5] < .5 ? 'spot' : ''; b.setAttribute('aria-label', 'Walk to ' + (w[1] || 'this point')); box.appendChild(b); }); Object.keys(old).forEach(function (k) { old[k].remove(); }); }
+  }
+  /* where each stands on the screen; near ones win the space, and if none is in view the nearest waits at the edge */
+  var w = innerWidth, H = innerHeight, k = small(), top = 86, low = H - (k ? 240 : 84), lf = k ? 34 : 40, rt = w - (k ? 34 : 176), used = [], any = false, near = null, at = me, el = box.children, R0 = GUIDE.card, over = function (x, y, W) { return x - W / 2 < R0.left + Math.min(R0.width, k ? 190 : 420) && y > R0.top - 6 ? R0.top - 6 : y; };      // above the room's name, never on it
+  GUIDE.list.map(function (g, i) { return { g: g, b: el[i], far: Math.hypot(g[3] - at[0], g[4] - at[1]) }; }).sort(function (a, b) { return a.far - b.far; }).forEach(function (e) {
+    if (!e.b) return; var g = e.g, p = out(h, g[3], g[5], g[4]), c = p.clone().applyMatrix4(cam.matrixWorldInverse), ok = c.z < -.25, x = 0, y = 0; if (ok) { p.project(cam); x = (p.x + 1) / 2 * w; y = (1 - p.y) / 2 * H; ok = x > lf && x < rt && y > top - 200; }
+    var W = e.b.offsetWidth || 60, tall = e.b.offsetHeight || 60; if (ok) { y = clamp(y, top + tall, low); x = clamp(x, W / 2 + 8, w - W / 2 - 8); y = over(x, y, W); ok = !used.some(function (u) { return Math.abs(u[0] - x) < (u[2] + W) / 2 + 4 && y - tall < u[1] && u[1] - u[3] < y; }); } any = any || ok; if (!near || !near.c) near = near || { e: e, c: c };
+    if (ok) { used.push([x, y, W, tall]); put(e.b, x, y, clamp(1.12 - e.far * .03, .78, 1)); e.b.classList.remove('left', 'right'); } e.b.classList.toggle('on', ok);
+  });
+  if (!any && near) { var side = near.c.x < 0 ? 'left' : 'right', b = near.e.b, wd = b.offsetWidth / 2 + 12; b.classList.remove('left', 'right'); b.classList.add('on', side); var ex = side === 'left' ? wd : (k ? w : w - 130) - wd; put(b, ex, over(ex, H * .46, b.offsetWidth), 1); }
+}
+function put(b, x, y, s) { b.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-100%) scale(' + s.toFixed(2) + ')'; }
 function stroll(px, py) {       // click on the floor to go there
   var dr = doorAt(px, py); if (dr) return knock(dr); var h = S.home, g = h.g.position, ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), cam); var p = ray.ray.intersectPlane(new T.Plane(V(0, 1, 0), -g.y), V(0, 0, 0)); if (!p) return;
   var hit = ray.intersectObjects(h.g.children.filter(function (o) { return !/^glass/.test(o.name); }), false)[0]; if (hit && hit.distance < p.distanceTo(cam.position) - .5) return;
   if (p.distanceTo(cam.position) > 18) return; var to = loc(h, p), t0 = to, me = loc(h, cam.position); if (!inside(h, to[0], to[1])) { for (var s = .95; s > .1 && !inside(h, to[0], to[1]); s -= .05) to = [mix(me[0], t0[0], s), mix(me[1], t0[1], s)]; }
-  to = snap(h, to); var P = route(h, snap(h, me), to), L = 0; P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); }); if (L < .3) return;
-  flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: P.length > 2 ? dirQuat(yawTo({ x: P[P.length - 2][0], z: P[P.length - 2][1] }, { x: to[0], z: to[1] }) + h.g.rotation.y, 0) : dirQuat(look.yaw, look.pitch * .5), along: P.length > 2, fov: cam.fov, time: .7 + L * .4 }).then(whereAmI);
+  strollTo(to);
+}
+function strollTo(to) {          // to an open spot of the floor
+  var h = S.home, me = loc(h, cam.position); to = snap(h, to); var P = route(h, snap(h, me), to), L = 0; P.forEach(function (p, i) { if (i) L += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); }); if (L < .3) return;
+  return flight({ points: relax(P).slice(1).map(function (p) { return out(h, p[0], EYE, p[1]); }), q: P.length > 2 ? dirQuat(yawTo({ x: P[P.length - 2][0], z: P[P.length - 2][1] }, { x: to[0], z: to[1] }) + h.g.rotation.y, 0) : dirQuat(look.yaw, look.pitch * .5), along: P.length > 2, walk: true, fov: cam.fov, time: .7 + L * .4 }).then(whereAmI);
 }
 function whereAmI() { var h = S.home; if (!h || S.view !== 'room') return; var b, d = 1e9, me = loc(h, cam.position); h.rooms.forEach(function (r) { var e = Math.min(Math.hypot(r.at[0] - me[0], r.at[1] - me[1]), Math.hypot(r.cam[0] - me[0], r.cam[2] - me[1]) + .4); if (e < d) { d = e; b = r; } }); if (b && b.id !== S.room) { S.room = b.id; ui(); scene.environment = roomEnv(h, b.id); } var u = shopAt(h, me), n = u ? u.n : null; if (n !== (S.shop || null)) { if (!u) ui(); shopCard(u); } }
 
@@ -627,17 +683,18 @@ function whereAmI() { var h = S.home; if (!h || S.view !== 'room') return; var b
 var ptr = {}, moved = 0, pinch = 0;
 canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 function pan(dx, dy) { var k = 2 * orbit.r * Math.tan(cam.fov * Math.PI / 360) / innerHeight, c = Math.cos(orbit.th), s = Math.sin(orbit.th), v = dy / Math.max(.45, Math.cos(orbit.ph)); orbit.t.x += (-dx * c - v * s) * k; orbit.t.z += (dx * s - v * c) * k; bound(); }
-canvas.addEventListener('pointerdown', function (e) { canvas.focus({ preventScroll: true }); try { canvas.setPointerCapture(e.pointerId); } catch (x) {} ptr[e.pointerId] = { x: e.clientX, y: e.clientY, b: e.button === 2 || e.button === 1 || e.shiftKey }; moved = Object.keys(ptr).length > 1 ? 99 : 0; pinch = 0; orbit.vth = orbit.vph = look.vy = look.vp = 0; touched = true; idle = 0; if (touring) { touring = 0; } canvas.classList.add('drag'); });
+canvas.addEventListener('pointerdown', function (e) { canvas.focus({ preventScroll: true }); try { canvas.setPointerCapture(e.pointerId); } catch (x) {} ptr[e.pointerId] = { x: e.clientX, y: e.clientY, b: e.button === 2 || e.button === 1 || e.shiftKey }; moved = Object.keys(ptr).length > 1 ? 99 : 0; pinch = 0; orbit.vth = orbit.vph = look.vy = look.vp = 0; touched = true; idle = 0; canvas.classList.add('drag'); });
 canvas.addEventListener('pointermove', function (e) {
   var p = ptr[e.pointerId]; if (!p) { if (e.pointerType === 'mouse' && !fly) { if (S.view === 'tower') pickFloor(e.clientX, e.clientY); else if (S.view === 'floor') pickUnit(e.clientX, e.clientY); else if (S.view === 'room' && S.home.hall) doorTip(e.clientX, e.clientY); } return; }
   var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy); idle = 0; var ids = Object.keys(ptr);
   if (ids.length > 1) { var a = ptr[ids[0]], b = ptr[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch && !fly) zoom(pinch / d); pinch = d; if (S.view === 'floor' && !fly) pan(dx / 2, dy / 2); return; }
+  if (fly && fly.walk && S.view === 'room' && moved >= 4) { var w = cam.fov / 60 * .0042 * (PHONE ? 1.4 : 1); fly.dy += dx * w; fly.dp = clamp(fly.dp + dy * w, -1.2, 1.2); return; }      // look around while walking
   if (fly || moved < 4) return; if (S.view === 'tower') hover(null); $('#tip').classList.remove('on');
   if (S.view === 'floor' && (S.flat || p.b)) return pan(dx, dy);
   if (S.view === 'room') { var k = cam.fov / 60 * .0042 * (PHONE ? 1.4 : 1); look.vy = dx * k; look.vp = dy * k; look.yaw += look.vy; look.pitch = clamp(look.pitch + look.vp, -1.2, 1.2); }
   else { orbit.vth = -dx * .005; orbit.vph = -dy * .004; orbit.th += orbit.vth; orbit.ph += orbit.vph; bound(); }
 });
-function up(e) { if (!ptr[e.pointerId]) return; delete ptr[e.pointerId]; pinch = 0; if (!Object.keys(ptr).length) canvas.classList.remove('drag'); if (moved < 7 && e.type === 'pointerup' && !fly) { if (S.view === 'tower') { var f = pickFloor(e.clientX, e.clientY, true); if (f) openFloor(f.id); } else if (S.view === 'room') { if (!S.sight) stroll(e.clientX, e.clientY); } else if (S.view === 'plan') pickRoom(e.clientX, e.clientY); else if (S.view === 'floor') { var u = pickUnit(e.clientX, e.clientY, true); if (u && u !== S.unit) choose(u.n); } } }
+function up(e) { if (!ptr[e.pointerId]) return; delete ptr[e.pointerId]; pinch = 0; if (!Object.keys(ptr).length) canvas.classList.remove('drag'); if (moved < 7 && e.type === 'pointerup' && S.view === 'room' && halt()) return; if (moved < 7 && e.type === 'pointerup' && !fly) { if (S.view === 'tower') { var f = pickFloor(e.clientX, e.clientY, true); if (f) openFloor(f.id); } else if (S.view === 'room') { if (!S.sight) stroll(e.clientX, e.clientY); } else if (S.view === 'plan') pickRoom(e.clientX, e.clientY); else if (S.view === 'floor') { var u = pickUnit(e.clientX, e.clientY, true); if (u && u !== S.unit) choose(u.n); } } }
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', function () { hover(null); });
 canvas.addEventListener('wheel', function (e) { e.preventDefault(); zoom(Math.exp(clamp(e.deltaY, -120, 120) * .0011)); }, { passive: false });
 function zoom(k) { idle = 0; if (fly) return; if (S.view === 'room') { cam.fov = clamp(cam.fov * k, S.sight ? 8 : 30, fit(80)); cam.updateProjectionMatrix(); } else { orbit.r *= k; bound(); } }
@@ -655,12 +712,19 @@ function pickFloor(x, y, quiet) {       // which wall of the building is under t
 }
 function pickRoom(x, y) { var h = S.home, g = h.g.position, r = new T.Raycaster(); r.setFromCamera(new T.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), cam); var p = r.ray.intersectPlane(new T.Plane(V(0, 1, 0), -g.y - .5), V(0, 0, 0)); if (!p) return; var b, d = 3.2, w = loc(h, p); h.rooms.forEach(function (q) { var e = Math.hypot(q.at[0] - w[0], q.at[1] - w[1]); if (e < d) { d = e; b = q; } }); if (b) walkTo(b.id); }
 var MOVE = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'tl', ArrowRight: 'tr', KeyA: 'l', KeyD: 'r' };
-addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (S.view === 'room') plan(); else if (S.view === 'plan') leave(true); else if (S.view === 'floor') { if (S.unit) choose(null); else toTower(); } else closeInfo(); } if (/INPUT|BUTTON|A/.test(document.activeElement.tagName) && document.activeElement !== canvas && !/^Key/.test(e.code)) return; if (MOVE[e.code] && !e.ctrlKey && !e.metaKey) { keys[MOVE[e.code]] = 1; idle = 0; touring = 0; if (S.view === 'room') e.preventDefault(); } });
-addEventListener('keyup', function (e) { if (MOVE[e.code]) { delete keys[MOVE[e.code]]; whereAmI(); } }); addEventListener('blur', function () { keys = {}; });
+addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (S.view === 'room') plan(); else if (S.view === 'plan') leave(true); else if (S.view === 'floor') { if (S.unit) choose(null); else toTower(); } else closeInfo(); } if (/INPUT|BUTTON|A/.test(document.activeElement.tagName) && document.activeElement !== canvas && !/^Key/.test(e.code)) return; if (MOVE[e.code] && !e.ctrlKey && !e.metaKey) { if (S.view === 'room') { e.preventDefault(); if (touring || fly && fly.walk) halt(); if (PADS.held) { PADS.held = null; keys = {}; } } keys[MOVE[e.code]] = 1; idle = 0; } else if (e.code === 'Space' && S.view === 'room') { e.preventDefault(); halt(); } });
+addEventListener('keyup', function (e) { if (MOVE[e.code]) { delete keys[MOVE[e.code]]; whereAmI(); } }); addEventListener('blur', function () { keys = {}; PADS.held = null; });
 $('#panel').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.r) walkTo(b.dataset.r); else if (b.dataset.u) swap(b.dataset.u); else if (b.dataset.f) openFloor(b.dataset.f); else if (b.dataset.n) choose(+b.dataset.n); else if (b.dataset.k) { S.kind = S.kind === b.dataset.k ? null : b.dataset.k; tint(); floorPanel(true); marks(); } else if (b.dataset.st) { S.st = S.st === b.dataset.st ? null : b.dataset.st; tint(); floorPanel(true); marks(); } else if (b.dataset.go) { var go2 = b.dataset.go.split('|'); jump(go2[0], +go2[1]); } else if (b.dataset.a === '3d') flatten(false); else if (b.dataset.a === '2d') flatten(true); else if (b.dataset.a === 'in') stepInside(S.unit); else if (b.dataset.a === 'roof') walkRoof(S.floor); else if (b.dataset.a === 'hall') walkFloor(); else if (b.dataset.a === 'none') choose(null); else if (b.dataset.a === 'exit') toTower(); else if (b.dataset.a === 'floor') leave(true); else if (b.dataset.a === 'close') closeInfo(); });
 $('#roomunit').addEventListener('click', async function (e) { var b = e.target.closest('button'), n; if (!b || S.busy || fly) return; n = +b.dataset.shop; touring = 0; await leave(true); choose(n); });
-$('#strip').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { touring = 0; walkTo(b.dataset.r); } });
-$('#plan').addEventListener('click', function () { plan(); }); $('#out').addEventListener('click', goOut); $('#tour').addEventListener('click', tour); $('#sights').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) behold(b.dataset.s); });
+$('#strip').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { halt(); walkTo(b.dataset.r); } });
+$('#plan').addEventListener('click', function () { plan(); }); $('#out').addEventListener('click', goOut); $('#tour').addEventListener('click', tour); $('#halt').addEventListener('click', halt);
+$('#guides').addEventListener('click', function (e) { var b = e.target.closest('button'), i = b ? [].indexOf.call($('#guides').children, b) : -1, g = GUIDE.list[i]; if (!g || S.busy || fly && !fly.walk) return; halt(); $('#tip').classList.remove('on'); g[6](); });
+/* the touch pad: hold an arrow to walk or turn. A short tap on forward keeps walking until Stop or a wall */
+$('#pad').addEventListener('pointerdown', function (e) { var b = e.target.closest('button'), m = b && b.dataset.m; if (!m) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} var auto = PADS.held === 'auto'; if (m === 'stop' || S.busy) { halt(); return; } if (touring || fly && fly.walk) halt(); if (auto && (m === 'f' || m === 'b')) { halt(); PADS.t = -1e9; if (m === 'f') return; } keys[m] = 1; if (!(auto && m[0] === 't')) PADS.held = 'hold'; PADS.t = performance.now(); idle = 0; });
+function padUp(e) { var b = e.target.closest('button'), m = b && b.dataset.m; if (!m || m === 'stop' || !keys[m]) return; if (m === 'f' && PADS.held === 'hold' && e.type === 'pointerup' && performance.now() - PADS.t < 280) { PADS.held = 'auto'; PADS.still = 0; return; } delete keys[m]; if (PADS.held === 'hold' && !Object.keys(keys).length) PADS.held = null; whereAmI(); }
+$('#pad').addEventListener('pointerup', padUp); $('#pad').addEventListener('pointercancel', padUp); $('#pad').addEventListener('contextmenu', function (e) { e.preventDefault(); });
+$('#pad').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || e.detail) return; var m = b.dataset.m; if (m === 'stop' || PADS.held === 'auto') return halt(); if (touring || fly && fly.walk) halt(); if (m === 'f') { keys.f = 1; PADS.held = 'auto'; PADS.still = 0; } else if (m[0] === 't') look.yaw += m === 'tl' ? .4 : -.4; });      // from the keyboard
+$('#sights').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) behold(b.dataset.s); });
 $('#home').addEventListener('click', function () { if (S.home) leave(); else if (S.view === 'floor') toTower(); else closeInfo(); });
 $('#above').addEventListener('click', function () { if (S.view !== 'tower' || fly) return; var up = orbit.ph > .7, o = towerOrbit(); touched = true; if (up) { o.ph = .36; o.th = .12; o.r = narrow() ? 190 : 150; o.t = V(33, 12, -14); } body.classList.toggle('high', up); go(o, towerFov(), 2.4); $('#above').textContent = up ? 'View from the road' : 'View from above'; }); $('#book').href = CFG.bookUrl;
 document.addEventListener('error', function (e) { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
@@ -683,7 +747,7 @@ function step(dt) {
   } else if (S.view === 'room') {
     if (!Object.keys(ptr).length) { look.yaw += look.vy; look.pitch = clamp(look.pitch + look.vp, -1.2, 1.2); var j = Math.pow(.004, dt); look.vy *= j; look.vp *= j; }
     if (keys.tl) look.yaw += dt * 1.3; if (keys.tr) look.yaw -= dt * 1.3; var fwd = (keys.f ? 1 : 0) - (keys.b ? 1 : 0), sd = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-    if (fwd || sd) { var h = S.home, v = (h.hall ? 2.8 : 1.9) * dt / Math.hypot(fwd, sd), at = loc(h, cam.position), x = at[0], z = at[1], yw = look.yaw - h.g.rotation.y, nx = x + v * (-Math.sin(yw) * fwd + Math.cos(yw) * sd), nz = z + v * (-Math.cos(yw) * fwd - Math.sin(yw) * sd); if (inside(h, nx, nz) || !inside(h, x, z)) { x = nx; z = nz; } else if (inside(h, nx, z)) x = nx; else if (inside(h, x, nz)) z = nz; at = out(h, x, 0, z); cam.position.x = at.x; cam.position.z = at.z; }
+    if (fwd || sd) { var h = S.home, v = (h.hall ? 2.8 : 1.9) * dt / Math.hypot(fwd, sd), at = loc(h, cam.position), x = at[0], z = at[1], yw = look.yaw - h.g.rotation.y, nx = x + v * (-Math.sin(yw) * fwd + Math.cos(yw) * sd), nz = z + v * (-Math.cos(yw) * fwd - Math.sin(yw) * sd); if (inside(h, nx, nz) || !inside(h, x, z)) { x = nx; z = nz; } else if (inside(h, nx, z)) x = nx; else if (inside(h, x, nz)) z = nz; var gone = Math.hypot(x - at[0], z - at[1]); at = out(h, x, 0, z); cam.position.x = at.x; cam.position.z = at.z; PADS.room = (PADS.room || 0) + dt; if (PADS.room > .4) { PADS.room = 0; whereAmI(); } if (PADS.held === 'auto') { PADS.still = gone < v * .25 ? PADS.still + dt : 0; if (PADS.still > .35) halt(); } }
     cam.quaternion.copy(dirQuat(look.yaw, look.pitch));
   }
   CUTSITE.constant = Math.max(CUT.constant, 6);
@@ -693,7 +757,7 @@ function step(dt) {
 function labels() {
   if (S.view !== 'plan' || !S.home) return; var e = $('#labels').children, v; S.home.rooms.forEach(function (r, i) { if (!e[i]) return; v = out(S.home, r.at[0], /^balcony/.test(r.id) ? .3 : 1.4, r.at[1]).project(cam); e[i].style.transform = 'translate(-50%,-50%) translate(' + ((v.x + 1) / 2 * innerWidth).toFixed(1) + 'px,' + ((1 - v.y) / 2 * innerHeight).toFixed(1) + 'px)'; });
 }
-function draw() { if (composer) composer.render(); else R.render(scene, cam); labels(); pins(); if (S.view === 'floor') placeMarks(); }
+function draw() { if (composer) composer.render(); else R.render(scene, cam); labels(); pins(); guides(Math.min(.1, CLOCK.value - (GUIDE.at || 0))); GUIDE.at = CLOCK.value; if (S.view === 'floor') placeMarks(); }
 function frame(t) {
   requestAnimationFrame(frame); if (document.hidden) { last = t; return; } var raw = (t - last) / 1000; last = t; step(Math.min(raw, .05)); draw();
   /* lower the resolution on devices that cannot keep up */
@@ -709,6 +773,6 @@ async function start() {
   if (window.SOUK_LIVE) { SOUK_LIVE.on(restock); restock(); }
   setTimeout(function () { home('bed1').catch(function () {}); }, 4000);
 }
-window.SOUK_VIEWER = { behold: behold, get SITE() { return SITE; }, T: T, loc: loc, out: out, walkFloor: walkFloor, walkRoof: walkRoof, knock: knock, goOut: goOut, doorAt: doorAt, get STOREY() { return STOREY; }, choose: choose, flatten: flatten, stepInside: stepInside, toTower: toTower, CUT: CUT, get F() { return F; }, S: S, cam: cam, R: R, scene: scene, W: W, homes: homes, enter: enter, walkTo: walkTo, plan: plan, openFloor: openFloor, clear: clear, inside: inside, route: route, snap: snap, home: home, roomQuat: roomQuat, step: step, draw: draw, setDome: setDome, get flying() { return !!fly; }, get orbit() { return orbit; } };
+window.SOUK_VIEWER = { look: look, behold: behold, halt: halt, get GUIDE() { return GUIDE; }, get turned() { return fly ? fly.dy : 0; }, get touring() { return !!touring; }, guides: guides, ways: ways, get SITE() { return SITE; }, T: T, loc: loc, out: out, walkFloor: walkFloor, walkRoof: walkRoof, knock: knock, goOut: goOut, doorAt: doorAt, get STOREY() { return STOREY; }, choose: choose, flatten: flatten, stepInside: stepInside, toTower: toTower, CUT: CUT, get F() { return F; }, S: S, cam: cam, R: R, scene: scene, W: W, homes: homes, enter: enter, walkTo: walkTo, plan: plan, openFloor: openFloor, clear: clear, inside: inside, route: route, snap: snap, home: home, roomQuat: roomQuat, step: step, draw: draw, setDome: setDome, get flying() { return !!fly; }, get orbit() { return orbit; } };
 start();
 })();

@@ -40,12 +40,18 @@
   <div class="pills" id="sights"></div>
 </section>
 <nav id="strip" aria-label="Rooms"></nav>
+<div id="guides" role="group" aria-label="Ways to walk from here"></div>
+<div id="pad" role="group" aria-label="Walking controls">
+  <button data-m="f" aria-label="Walk forward"></button><button data-m="tl" aria-label="Turn left"></button><button data-m="stop" aria-label="Stop"></button><button data-m="tr" aria-label="Turn right"></button><button data-m="b" aria-label="Walk back"></button>
+</div>
+<button id="halt">Stop</button>
 
 <p id="note">Artist’s impression. Layouts, finishes and views may change. Contains modified Copernicus Sentinel data 2026.</p>
 <div id="load"><img src="img/logo-light.png" alt="The Souk"><div class="bar"><i></i></div><p>Preparing the building</p></div>
 
 <script src="config.js"></script>
 <script src="data/stock.js"></script>
+<script src="data/guide.js"></script>
 <script src="stock.js"></script>
 <script src="vendor/three.bundle.js"></script>
 <script src="viewer.js"></script>
