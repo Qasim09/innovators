@@ -1,4 +1,4 @@
-"""The shop floors (1, m, g) as floor34.py wants them: outline, shops, columns, atrium, in metres. python prep_shops.py"""
+"""The shop floors , halls and basements (1, m, g, 2, lg, b1, b2) as floor34.py wants them: outline, shops, columns, atrium, in metres. python prep_shops.py"""
 import json, os, numpy as np
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union

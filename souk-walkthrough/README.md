@@ -4,8 +4,13 @@ An interactive website model of The Souk. Visitors turn the tower at dusk on its
 at that level to show the architect's V7 floor plan in 3D or flat 2D. They pick an apartment or shop for its number and area,
 then step inside and walk from room to room.
 
-Floors 3 and 4 are built in full: all 22 layouts with their own rooms, doors, windows and furniture, and the passages, lifts, stairs and courtyard.
-Visitors can walk the floor, read the number and live status beside each front door, and go in. On the other floors, "Step inside" opens a show home of the same type.
+Every floor is built in full, from Basement 2 to the rooftop:
+
+- **3 to 8**: every apartment and penthouse with its own rooms, doors, windows and furniture, and the passages, lifts, stairs and courtyard. Visitors walk the floor, read the number and live status beside each front door, and go in.
+- **G, M and 1**: every shop on the plan. Visitors walk the passages and into any shop, where its status, price and payment plan show.
+- **2 and LG**: food court, gym, kids' play and prayer area; market halls around the foot of the atrium.
+- **B1 and B2**: every parking bay on the sheet, the ramps, lifts and stairs.
+- **Rooftop**: pool, sky lounge, event lawn, BBQ pods and garden.
 
 Open `index.html` (double-click works, no server needed) or put this folder on the website.
 
@@ -49,12 +54,19 @@ python sky.py && python textures.py && python city.py && python pack.py city
 python plans.py <dir>        # floor plans; first: pdfimages -png The_Souk_Layout_Plans_V7.pdf <dir>/im
 ./thumbs.sh                  # room thumbnails
 python rooms.py <dir> && python layout.py      # floors 3 and 4: read walls, doors and rooms from the sheet, then place the furniture
-./bake34.sh                  # the whole storey, then its 22 apartments, about 3.5 hours on 4 cores
+./bake34.sh                  # the whole storey, then its 22 apartments, about 1.5 hours on 4 cores
 sh thumbs34.sh               # their thumbnails
+# the other floors: 67, 5 and 8 have apartments; g, m, 1, 2, lg, b1, b2 and r (rooftop) are one storey each
+python prep_shops.py         # walls, shops and bays of g, m, 1, 2, lg, b1 and b2
+FLOOR=67 ./bake34.sh; FLOOR=67 sh thumbs34.sh
+FLOOR=g UNITS=floor ./bake34.sh; FLOOR=g sh thumbs34.sh hall
 node walktest.js hall 1 2 3  # the same for the passages and apartments 1, 2 and 3
 node walktest.js             # walks between every pair of rooms and checks nobody passes through a wall
 node uitest.js               # uses the page like a visitor and counts the units on every floor
 ```
+
+`floor34.py` builds one storey or apartment; `shops.py` (shop floors), `halls.py` (2 and LG), `park.py` (basements) and `roof.py` (rooftop) are its parts.
+`full` and `inside` in `config.js` say which storeys and apartments the page opens.
 
 `geo.py` holds the plot, road, fields and houses traced from a map view, and the turn that places the building on the plot.
 
@@ -78,6 +90,7 @@ Units are matched by number: `G-01`, `M-1`, `1F-1`, `3F-01`. Keep that pattern, 
 This is an artist's impression. Floor plans, unit numbers and areas are read from the V7 layout sheets.
 The building's outline, courtyard and atrium follow those sheets; facades follow the project renders.
 The road, fields, walls and houses around the plot were traced from a map view, so positions are approximate and heights are estimated;
-land further out is invented. Show homes come from the apartment layout sheet (Studio 481, 1 Bed 678, 2 Bed 876 sq ft),
-so on floors other than 3 and 4 a numbered apartment can have a different layout. On floors 3 and 4 walls, doors and windows are read from the sheet;
-heights, furniture, finishes and the look of the passages are our own design. The glass roof over the atrium is an assumption.
+land further out is invented. On every floor but the rooftop, walls, doors, windows, shop fronts and parking bays are read from the sheets;
+heights, furniture, finishes and the look of the passages are our own design. Shop fittings, food stalls, market stalls, gym and play equipment and the parked cars are examples.
+No sheet was drawn for the rooftop, so its layout is our own, over the lifts and stairs of the floors below. The sheets draw 57 parking bays on B1 and 67 on B2, and the model follows the drawing.
+The glass roof over the atrium is an assumption.
