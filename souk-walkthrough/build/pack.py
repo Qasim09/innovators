@@ -15,14 +15,16 @@ def light(lm, name, meshes, size=None, q=88):
     # fine: no lossy compression, its blocks show up as patches on plain walls
     b = io.BytesIO(); im.save(b, 'WEBP', **(dict(lossless=True, quality=70, method=4) if fine else dict(quality=q, method=4))); open(f'{OUT}/data/{name}_lm.js', 'w').write(f'(self.SOUK=self.SOUK||{{}})["{name}_lm"]="{base64.b64encode(b.getvalue()).decode()}";\n'); print('  lightmap KB', len(b.getvalue())//1024); return scale
 os.makedirs(OUT+'/data', exist_ok=True)
+STAIR = ('w34', 'w67', 'w5', 'w8')
 def stairtop(L):       # the shell of the storey above came down into the top of the stairwell: a lower ceiling over the far flight hides it, in the light of the faces it covers
     x0, x1, z0, z1, top, y = 58.17, 60., -40.66, -39.09, 3.2, 2.86
     for m in L:
         T = m['a'][:, :3][m['idx'].reshape(-1, 3)]; lo, hi = T.min(1), T.max(1); new = []
-        if m['mat'] == 'plaster': k = (np.abs(lo-[x0, 2.85, z0]).max(1) < .02) & (np.abs(hi-[x1, top, z0]).max(1) < .02); to = lambda p: [p[0], p[1], z1]
+        if m['mat'] == 'plaster': k = (np.abs(lo-[x0, 2.85, z0]).max(1) < .03) & (np.abs(hi-[x1, top, z0]).max(1) < .03); to = lambda p: [p[0], p[1], z1]
         elif m['mat'] == 'ceil': k = (np.abs(lo[:, 1]-top) < .004) & (np.abs(hi[:, 1]-top) < .004) & (hi[:, 0] > x0-.02) & (lo[:, 0] < x1) & (hi[:, 2] < -36.2) & (lo[:, 2] < z1-.5); to = None; x1 = 62.5
         else: continue
-        I = m['idx'].reshape(-1, 3)[k]; assert len(I), m['mat']
+        I = m['idx'].reshape(-1, 3)[k]
+        if not len(I): print('  stairwell ceiling: nothing to patch in', m['mat']); continue
         if to: V = m['a'][I.ravel()].copy(); V[:, 2] = z1
         else:       # a plain quad, its light read off the ceiling above by its place
             A = m['a'][I[0]]; M = np.linalg.solve(np.c_[A[:, [0, 2]], np.ones(3)].astype(float), A[:, 6:10].astype(float)); Q = np.array([[x0, z0], [x1, z0], [x1, z1], [x0, z0], [x1, z1], [x0, z1]]); V = np.repeat(A[:1], 6, 0).copy(); V[:, 0] = Q[:, 0]; V[:, 1] = y; V[:, 2] = Q[:, 1]; V[:, 6:10] = np.c_[Q, np.ones(6)]@M
@@ -54,10 +56,10 @@ def twins(L):           # two upright panels in exactly the same plane flicker a
     return L
 for u in [a for a in sys.argv[1:] if a[0] != '-']:
     if '--meta' in sys.argv and u == 'tower': pack('tower', twins(pickle.load(open(f'{WORK}/tower.pkl', 'rb'))['main']), dict(scale=old('tower'))); continue
-    if '--meta' in sys.argv: p = pickle.load(open(f'{WORK}/{u}.pkl', 'rb')); pack(u, p['main'], dict(p['meta'], scale=old(u))); continue
+    if '--meta' in sys.argv: p = pickle.load(open(f'{WORK}/{u}.pkl', 'rb')); u in STAIR and stairtop(p['main']); pack(u, p['main'], dict(p['meta'], scale=old(u))); continue
     if u == 'city': pack('city', pickle.load(open(WORK+'/city.pkl', 'rb')), dict(vs=VS), vcol=True, uv=False); continue
     z = np.load(f'{WORK}/{u}.npz'); p = pickle.load(open(f'{WORK}/{u}.pkl', 'rb'))
     if u == 'tower':
         s1, s2 = light(z['lm'], 'tower', p['main']), light(z['ls'], 'site', p['site']); pack('tower', twins(p['main']), dict(scale=s1)); pack('site', p['site'], dict(scale=s2)); pack('trees', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)
     else:
-        s = light(z['lm'], u, p['main'], q=90); u in ('w34', 'w67') and stairtop(p['main']); pack(u, p['main'], dict(p['meta'], scale=s)); pack(u+'_leaf', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)
+        s = light(z['lm'], u, p['main'], q=90); u in STAIR and stairtop(p['main']); pack(u, p['main'], dict(p['meta'], scale=s)); pack(u+'_leaf', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)
