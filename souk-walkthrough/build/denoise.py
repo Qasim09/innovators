@@ -17,6 +17,12 @@ def raster(meshes, size):
             uu = np.clip(np.broadcast_to(u, k.shape)[k], 0, 1)[:, None]; vv = np.clip(np.broadcast_to(v, k.shape)[k], 0, 1)[:, None]; w = 1-uu-vv
             s = np.s_[y0:y1+1, x0:x1+1]; pos[s][k] = w*P[t, 0]+uu*P[t, 1]+vv*P[t, 2]; nor[s][k] = w*N[t, 0]+uu*N[t, 1]+vv*N[t, 2]; fac[s][k] = G[t]; hit[s] |= k
     return pos, nor, hit, fac
+def pieces(g, Q, step=.2):
+    """split groups of points into connected pieces: cells of the given size that touch, also at a corner"""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    c = np.floor((Q-Q.min(0))/step).astype(np.int64)+1; key = (g.astype(np.int64)*4096+c[:, 0])*4096+c[:, 1]; u, j = np.unique(key, return_inverse=True); A, B = [], []
+    for d in (1, 4096, 4097, 4095): k = np.searchsorted(u, u+d); ok = (k < len(u)) & (u[np.minimum(k, len(u)-1)] == u+d); A.append(np.flatnonzero(ok)); B.append(k[ok])
+    A, B = np.concatenate(A), np.concatenate(B); return connected_components(coo_matrix((np.ones(len(A)), (A, B)), (len(u),)*2), directed=False)[1][j.ravel()]
 def flats(P, N, C, I):
     """Walls, floors, ceilings and table tops: every flat surface is laid out as one picture and cleaned with Open Image Denoise,
     so the light runs evenly over a whole wall. Returns the clean light and which texels were done."""
@@ -24,6 +30,8 @@ def flats(P, N, C, I):
     from scipy.ndimage import map_coordinates, gaussian_filter
     out = np.zeros_like(C); done = np.zeros(len(P), bool); q = np.round(N*50); off = (P*N).sum(1); _, way = np.unique(q.astype(np.int64), axis=0, return_inverse=True); way = way.ravel()
     o = np.lexsort((off, way)); inv = np.empty(len(P), np.int64); inv[o] = np.cumsum((np.diff(way[o], prepend=-1) != 0) | (np.diff(off[o], prepend=-99) > .0015))-1; cnt = np.bincount(inv)      # one group per plane: same facing, and no gap between their depths
+    if WIDE > .2:          # a big storey has many unrelated things in one plane, a shelf here and a wall forty metres on: every connected piece is its own picture
+        ax = np.abs(N).argmax(1); Q = np.where(ax[:, None] == 0, P[:, [1, 2]], np.where(ax[:, None] == 1, P[:, [0, 2]], P[:, [0, 1]])); inv = pieces(inv, Q); cnt = np.bincount(inv)
     order = np.argsort(inv, kind='stable'); start = np.concatenate([[0], np.cumsum(cnt)])
     clean = lambda a: np.maximum(pyoidn.denoise(np.ascontiguousarray(a, np.float32), hdr=True, filter_type='RTLightmap') if LM else pyoidn.denoise(np.ascontiguousarray(a, np.float32), hdr=True), 0)
     far_ = WIDE > .2; arc = cKDTree(P[bent(N) & (np.abs(N[:, 1]) < .3) & tall(P, N)][::3]) if far_ else None
@@ -34,7 +42,8 @@ def flats(P, N, C, I):
         tree = cKDTree(q2); gap = lambda a: tree.query(a, k=6, workers=-1)[0][:, 5]/1.42; d = gap(q2[::max(1, len(q2)//4000)]) if WIDE else tree.query(q2[::max(1, len(q2)//4000)], k=2, workers=-1)[0][:, 1]; h = float(np.clip(np.median(d), .006, .6 if far_ else .08)); 
         if len(t) < 250 and h < .12: continue
         w, hh = (np.ceil(ext/h).astype(int)+17)
-        if w*hh > 9e6: continue
+        if w*hh > 9e6 and not far_: continue
+        if w*hh > 9e6: h *= (w*hh/8e6)**.5; w, hh = (np.ceil(ext/h).astype(int)+17)
         X, Y = np.meshgrid((np.arange(w)-8)*h+lo[0], (np.arange(hh)-8)*h+lo[1]); near, j = tree.query(np.stack([X.ravel(), Y.ravel()], 1), workers=-1); real = near.reshape(hh, w) < h*.9; rough = None
         if far_: sp = np.minimum(gap(q2), .5)[j].reshape(hh, w); real |= near.reshape(hh, w) < sp*.75; rough = real & (sp > .12)     # outside walls have far coarser light than the passages in the same plane
         at = (q2-lo)/h+8; res = 0
@@ -69,8 +78,16 @@ def spread(im, real, s):
         m = (lab[box] == i); w = gaussian_filter(m.astype(np.float32), s, mode='constant'); a = np.stack([gaussian_filter(im[box][..., c]*m, s, mode='constant') for c in range(3)], -1)/np.maximum(w, 1e-4)[..., None]
         out[box] = np.where(m[..., None], a, out[box])
     return out
+def lit(on, hit, pos, fac):
+    """A texel that got no light is either hidden inside a wall, or in a dim place where the few samples all missed. The second kind has lit
+    texels on every side of it and has to count as dark: leaving it out makes dim walls patchy and too bright."""
+    k = np.concatenate([pos[hit], fac[hit]*3], 1).astype(np.float32); o = on[hit]; z = np.flatnonzero(~o); t = cKDTree(k); keep = o.copy()
+    for i in range(0, len(z), 60000):
+        q = z[i:i+60000]; d, j = t.query(k[q], k=48, workers=-1, distance_upper_bound=.9); ok = np.isfinite(d); j = np.minimum(j, len(k)-1); w = ok & o[j]; n = w.sum(1); r = np.where(ok, d, 0).max(1)
+        mid = ((k[j][..., :3]-k[q][:, None, :3])*w[..., None]).sum(1)/np.maximum(n, 1)[:, None]; keep[q] = (n >= 5) & (np.linalg.norm(mid, axis=1) < .3*np.maximum(r, 1e-6))
+    out = np.zeros_like(hit); out[hit] = keep; print('  dim texels kept', int(keep.sum()-o.sum()), 'of', len(z)); return out
 def smooth(six, meshes):
-    rgb, ind = six[..., :3], six[..., 3:]; size = rgb.shape[0]; pos, nor, hit, fac = raster(meshes, size); hit &= six.sum(-1) > 0; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)
+    rgb, ind = six[..., :3], six[..., 3:]; size = rgb.shape[0]; pos, nor, hit, fac = raster(meshes, size); hit &= lit(six.sum(-1) > 0, hit, pos, fac) if WIDE > .2 else six.sum(-1) > 0; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)
     Cl, done = flats(P, fac[hit], rgb[hit].astype(np.float32), ind[hit].astype(np.float32)); full_ = hit.copy(); rest = hit.copy(); rest[hit] = ~done; out = rgb.copy(); out[hit] = Cl
     hit = rest; P = pos[hit]; N = nor[hit]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6); C = rgb[hit].astype(np.float32); n = len(P); rng = np.random.default_rng(1)
     key = np.concatenate([P, N*.22], 1).astype(np.float32)          # different facings are far apart

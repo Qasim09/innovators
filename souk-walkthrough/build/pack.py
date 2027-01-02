@@ -6,7 +6,7 @@ from lib import WORK, OUT, pack
 import denoise
 VS = 3.0
 def light(lm, name, meshes, size=None, q=88):
-    fine = bool(re.match(r'[aw]\d', name)); denoise.WIDE = .3 if fine and name[0] == 'w' else .13 if fine else 0; a = lm.astype(np.float32); rgb, cov = denoise.smooth(np.nan_to_num(a), meshes)
+    fine = bool(re.match(r'a\d|w', name)); denoise.WIDE = .3 if fine and name[0] == 'w' else .13 if fine else 0; a = lm.astype(np.float32); rgb, cov = denoise.smooth(np.nan_to_num(a), meshes)
     ix = distance_transform_edt(~cov, return_distances=False, return_indices=True); rgb = rgb[ix[0], ix[1]]     # fill gaps so nothing bleeds
     d = np.clip(rgb, 0, None); scale = min(4.0 if fine else 6.0, float(np.percentile(d[cov].max(1), 99.6))); print(name, 'coverage', round(cov.mean(), 2), 'mean', d[cov].mean(0).round(3), 'scale', round(scale, 2))
     e = np.clip(d/scale, 0, 1); s = np.where(e <= .0031308, e*12.92, 1.055*e**(1/2.4)-.055)[::-1]
