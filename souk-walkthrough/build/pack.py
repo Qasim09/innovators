@@ -6,8 +6,8 @@ from lib import WORK, OUT, pack
 import denoise
 VS = 3.0
 def light(lm, name, meshes, size=None, q=88):
-    fine = bool(re.match(r'a\d|w', name)); denoise.WIDE = .3 if fine and name[0] == 'w' else .13 if fine else 0; a = lm.astype(np.float32); rgb, cov = denoise.smooth(np.nan_to_num(a), meshes)
-    ix = distance_transform_edt(~cov, return_distances=False, return_indices=True); rgb = rgb[ix[0], ix[1]]     # fill gaps so nothing bleeds
+    fine = bool(re.match(r'a\d|w', name)); denoise.WIDE = .3 if fine and name[0] == 'w' else .13 if fine else 0; a = lm.astype(np.float32); a = strips(a, meshes) if name.startswith('a8') else a; rgb, cov = denoise.smooth(np.nan_to_num(a), meshes)
+    ix = distance_transform_edt(~cov, return_distances=False, return_indices=True); rgb = water(rgb[ix[0], ix[1]], a, meshes)     # fill gaps so nothing bleeds
     d = np.clip(rgb, 0, None); scale = min(4.0 if fine else 6.0, float(np.percentile(d[cov].max(1), 99.6))); print(name, 'coverage', round(cov.mean(), 2), 'mean', d[cov].mean(0).round(3), 'scale', round(scale, 2))
     e = np.clip(d/scale, 0, 1); s = np.where(e <= .0031308, e*12.92, 1.055*e**(1/2.4)-.055)[::-1]
     im = Image.fromarray((s*255+.5).astype(np.uint8)); 
@@ -39,6 +39,23 @@ def corners(lm, L):      # the wooden undersides round the atrium lie on top of 
             (x0, y0), (x1, y1) = np.floor(U[i].min(0)).astype(int)-1, np.ceil(U[i].max(0)).astype(int)+2; k = int((x1-x0)*2.5/(hi[i]-lo[i]).max())+2; rows = lm[y0:y1]
             rows[:, x0:x0+k] = rows[:, x0+k:x0+k+6].mean(1, keepdims=True); rows[:, x1-k:x1] = rows[:, x1-k-6:x1-k].mean(1, keepdims=True)
     return lm
+def strips(lm, L):      # penthouses: the ceiling of the terrace runs over the ceiling of the rooms along the walls and the two baked each other dark: fill those strips from the clean ceiling beside them
+    from shapely.geometry import Polygon; from shapely.strtree import STRtree; from shapely import contains_xy; from shapely.ops import unary_union; from scipy.spatial import cKDTree
+    S = lm.shape[0]; C = [m for m in L if m['mat'] == 'ceil']; pos, nor, hit, fac = denoise.raster(C, S); m = C[0]; T = np.concatenate([m['a'][:, :3][m['idx'].reshape(-1, 3)] for m in C]); c = np.cross(T[:, 1]-T[:, 0], T[:, 2]-T[:, 0]); low = np.ptp(T[:, :, 1], axis=1) < .002
+    for h in np.unique(np.round(T[low & (c[:, 1] < 0)][:, 0, 1], 2)):
+        D = np.flatnonzero(low & (c[:, 1] < 0) & (np.abs(T[:, 0, 1]-h) < .006) & (np.linalg.norm(c, axis=1) > 1e-5)); P = [Polygon(T[i][:, [0, 2]]).buffer(0) for i in D]; tree = STRtree(P); O = [o for a, p in enumerate(P) for b in tree.query(p) if b > a for o in [p.intersection(P[b])] if o.area > 1e-4]
+        if not O: continue
+        on = hit & (fac[:, :, 1] < -.9) & (np.abs(pos[:, :, 1]-h) < .006); Y, X = np.nonzero(on); Q = pos[Y, X][:, [0, 2]]; lum = np.nan_to_num(lm[Y, X, :3]).mean(1); bad = contains_xy(unary_union(O).buffer(.05), Q[:, 0], Q[:, 1]); ref = np.median(lum[~bad]); bad |= lum < .12*ref
+        good = ~bad & (lum > .3*ref); d, k = cKDTree(Q[good]).query(Q[bad], 24); w = 1/(d+.02)[:, :, None]; lm[Y[bad], X[bad]] = (lm[Y[good], X[good]][k]*w).sum(1)/w.sum(1); print('  ceiling strips', round(sum(o.area for o in O), 2), 'm2,', int(bad.sum()), 'of', len(bad), 'texels filled')
+    return lm
+def water(rgb, raw, L):      # a pool is one even sheet: its light straight from the bake, softly blurred
+    import cv2; n = raw.shape[0]
+    for m in L:
+        if m['mat'] != 'pool': continue
+        k = np.zeros((n, n), np.uint8); U = np.round(m['a'][:, 8:10][m['idx'].reshape(-1, 3)]*n-.5).astype(np.int32)
+        for t in U: cv2.fillConvexPoly(k, t, 1)
+        r = np.nan_to_num(raw[:, :, :3]).astype(np.float32); ins = cv2.erode(k, np.ones((3, 3), np.uint8)).astype(np.float32); v = cv2.GaussianBlur(r*ins[:, :, None], (0, 0), 2.2)/np.maximum(cv2.GaussianBlur(ins, (0, 0), 2.2), 1e-4)[:, :, None]; out = cv2.dilate(k, np.ones((5, 5), np.uint8)) > 0; rgb[out] = v[out]
+    return rgb
 def leafs(L):
     for m in L:         # drop what these unlit materials never read, then merge equal corners
         a = m['a']; a[:, 10:13] /= VS; a[:, 3:10] = 0; m['a'], inv = np.unique(a, axis=0, return_inverse=True); m['idx'] = inv.ravel()[m['idx']].astype(np.uint32)

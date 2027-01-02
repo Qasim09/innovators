@@ -23,7 +23,11 @@ function load(name) {
     s.onerror = function () { delete scripts[name]; no(new Error('Could not load ' + name)); }; document.head.appendChild(s);
   });
 }
-function bytes(b64) { var s = atob(b64), n = s.length, a = new Uint8Array(n); for (var i = 0; i < n; i++) a[i] = s.charCodeAt(i); return a; }
+/* files made by ship.py: two printable signs carry 13 bits, so they are a tenth smaller than base64. '~', how many bytes to drop at the end, then the signs */
+var SIGN = (function () { var t = new Uint8Array(128), n = 0; for (var c = 33; c < 127; c++) if (c !== 34 && c !== 92 && c !== 60) t[c] = n++; return t; })();
+function dense(s) { var n = s.length, a = new Uint8Array(Math.floor((n - 2) / 2 * 13 / 8)), b = 0, k = 0, j = 0; for (var i = 2; i < n; i += 2) { b |= (SIGN[s.charCodeAt(i)] * 91 + SIGN[s.charCodeAt(i + 1)]) << k; k += 13; while (k > 7) { a[j++] = b & 255; b >>>= 8; k -= 8; } } return a.subarray(0, a.length - s.charCodeAt(1) + 48); }
+function text64(a) { var s = ''; for (var i = 0; i < a.length; i += 32766) s += btoa(String.fromCharCode.apply(null, a.subarray(i, i + 32766))); return s; }
+function bytes(b64) { if (b64[0] === '~') return dense(b64); var s = atob(b64), n = s.length, a = new Uint8Array(n); for (var i = 0; i < n; i++) a[i] = s.charCodeAt(i); return a; }
 async function geo(name) {
   var z = bytes(await load(name)), buf = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   var hl = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl; base += (4 - base % 4) % 4;
@@ -40,7 +44,7 @@ async function geo(name) {
   });
   return head;
 }
-function image(b64, type) { return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('image')); }; im.src = 'data:' + type + ';base64,' + b64; }); }
+function image(b64, type) { return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('image')); }; im.src = 'data:' + type + ';base64,' + (b64[0] === '~' ? text64(dense(b64)) : b64); }); }
 function shrink(im, max) { var m = Math.max(im.width, im.height); if (m <= max) return im; var c = document.createElement('canvas'); c.width = im.width * max / m; c.height = im.height * max / m; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c; }
 async function lightmap(name) {
   var t = new T.Texture(shrink(await image(await load(name + '_lm'), 'image/webp'), Math.min(MAXTEX, PHONE ? 2048 : 4096)));
@@ -93,7 +97,7 @@ var windows = {
   fragmentShader: [
     'uniform sampler2D sky; varying vec3 P; varying vec3 N;\n#include <clipping_planes_pars_fragment>',
     'float h(vec2 p){ p = fract(p*vec2(.1031,.1030)); p += dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }',
-    'vec3 env(vec3 d){ float u = atan(d.z,d.x)/6.28318+.5; float v = asin(clamp(d.y,-.2,1.))/3.14159+.5; vec3 s = texture2D(sky, vec2(u, 1.-(1.-v)*2048./1170.)).rgb; return s/(1.-.18*s)*(d.y<0.?.45:1.); }',
+    'vec3 env(vec3 d){ float u = atan(d.z,d.x)/6.28318+.5; float v = asin(clamp(d.y,-.2,1.))/3.14159+.5; vec3 s = textureLod(sky,vec2(u, 1.-(1.-v)*2048./1170.),0.).rgb; return s/(1.-.18*s)*(d.y<0.?.45:1.); }',
     'void main(){\n#include <clipping_planes_fragment>',
     '  vec3 n = normalize(N); vec3 rd = normalize(P-cameraPosition); if (dot(rd,n) > 0.) n = -n;',
     '  vec3 ax = n;',
@@ -143,7 +147,7 @@ function farLand(vs) {       // the real land as far as the hills: satellite col
     Object.assign(p.uniforms, { lake: { value: LAND.lake }, sky: { value: TEX.sky }, box0: { value: new T.Vector2(b[0], b[1]) }, box1: { value: new T.Vector2(b[2] - b[0], b[3] - b[1]) }, org: { value: new T.Vector2(SITE.o[0], SITE.o[1]) }, rowE: { value: new T.Vector2(a[0][0], a[0][1]) }, rowN: { value: new T.Vector2(a[1][0], a[1][1]) } });
     p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix*vec4(position,1.)).xyz;');
     p.fragmentShader = p.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D lake, sky; uniform vec2 box0, box1, org, rowE, rowN;\nfloat h2(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }\nfloat wetA = 0.;\nfloat vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 ray = vW-cameraPosition; float far = length(ray); vec2 g = vec2(vW.x,-vW.z), q = g-org, en = vec2(dot(rowE,q),dot(rowN,q)), l = (en-box0)/box1;\n float grain = vn(g*.9)*.5+vn(g*.23)*.5-.5; diffuseColor.rgb *= 1.+grain*.55*(1.-smoothstep(120.,1500.,far));\n if (all(greaterThan(l,vec2(0.))) && all(lessThan(l,vec2(1.)))) { float wet = smoothstep(.38,.62,texture2D(lake,l).r); wetA = wet; vec3 d = ray/far; float rip = vn(vec2(g.x*.012,g.y*.05))*.6+vn(g*.11)*.4; vec3 up = normalize(vec3(d.x,abs(d.y)+.12+.16*rip,d.z)); vec3 s = texture2D(sky,vec2(atan(up.z,up.x)/6.28318530718+.5,max(.002,1.-(.5-asin(up.y)/3.14159265359)*2048./1170.))).rgb; s = s/(1.-.18*s); vec3 deep = vec3(.020,.150,.190); diffuseColor.rgb = mix(diffuseColor.rgb, mix(deep,s,mix(.22,.40,smoothstep(.35,.02,abs(d.y)))), wet); } }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 ray = vW-cameraPosition; float far = length(ray); vec2 g = vec2(vW.x,-vW.z), q = g-org, en = vec2(dot(rowE,q),dot(rowN,q)), l = (en-box0)/box1;\n float grain = vn(g*.9)*.5+vn(g*.23)*.5-.5; diffuseColor.rgb *= 1.+grain*.55*(1.-smoothstep(120.,1500.,far));\n if (all(greaterThan(l,vec2(0.))) && all(lessThan(l,vec2(1.)))) { float wet = smoothstep(.38,.62,texture2D(lake,l).r); wetA = wet; vec3 d = ray/far; float rip = vn(vec2(g.x*.012,g.y*.05))*.6+vn(g*.11)*.4; vec3 up = normalize(vec3(d.x,abs(d.y)+.12+.16*rip,d.z)); vec3 s = textureLod(sky,vec2(atan(up.z,up.x)/6.28318530718+.5,max(.002,1.-(.5-asin(up.y)/3.14159265359)*2048./1170.)),0.).rgb; s = s/(1.-.18*s); vec3 deep = vec3(.020,.150,.190); diffuseColor.rgb = mix(diffuseColor.rgb, mix(deep,s,mix(.22,.40,smoothstep(.35,.02,abs(d.y)))), wet); } }')
       .replace('#include <fog_fragment>', 'float ff = smoothstep(fogNear,fogFar,vFogDepth)*(1.-.65*wetA); gl_FragColor.rgb = mix(gl_FragColor.rgb,fogColor,ff);');
   };
   return m;
@@ -155,7 +159,7 @@ var W = { tower: new T.Group(), site: new T.Group(), trees: new T.Group(), city:
 Object.keys(W).forEach(function (k) { scene.add(W[k]); });
 function makeSky() {
   var mat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { sky: { value: TEX.sky } }, vertexShader: 'varying vec3 D; void main(){ D = position; vec4 p = projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position = p; }',
-    fragmentShader: 'uniform sampler2D sky; varying vec3 D; void main(){ vec3 d = normalize(D); float u = atan(d.z,d.x)/6.28318530718+.5; float v = asin(d.y)/3.14159265359+.5; vec3 s = texture2D(sky, vec2(u, max(.002, 1.-(1.-v)*2048./1170.))).rgb; s = s/(1.-.18*s); s = mix(s, vec3(.36,.30,.325), smoothstep(.0,-.02,d.y)); gl_FragColor = vec4(s,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    fragmentShader: 'uniform sampler2D sky; varying vec3 D; void main(){ vec3 d = normalize(D); float u = atan(d.z,d.x)/6.28318530718+.5; float v = asin(d.y)/3.14159265359+.5; vec3 s = textureLod(sky,vec2(u, max(.002, 1.-(1.-v)*2048./1170.)),0.).rgb; s = s/(1.-.18*s); s = mix(s, vec3(.36,.30,.325), smoothstep(.0,-.02,d.y)); gl_FragColor = vec4(s,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
   sky = new T.Mesh(new T.SphereGeometry(1000, 48, 32), mat); sky.frustumCulled = false; sky.renderOrder = -50; scene.add(sky);
   var s = new T.Scene(), c = sky.clone(); s.add(c); var pm = new T.PMREMGenerator(R); envSky = pm.fromScene(s, .004, .1, 5000).texture; pm.dispose();
   /* emerald backdrop that closes in behind the floor plan */
@@ -297,7 +301,7 @@ function ceiling(h, on) { h.ceil.forEach(function (o) { o.visible = on; }); h.g.
 function setDome(a) { dome.material.uniforms.a.value = a; dome.visible = a > 0; outside(a < 1); W.tower.visible = a < 1 && (!S.home || S.home.real); if (S.home && S.home.real) shell(S.home, a < 1); }
 var STOREY = null;              // the fully built storey, once loaded
 function shell(h, on) {         // inside a real apartment: the rest of its storey around it, and the tower above and below
-  var y = h.g.position.y; plaza(/^w([12gm]|lg)$/.test(h.id)); GROVE.visible = !/^w(lg|g|m)$/.test(h.id); CUT.constant = /^w([12gm]|lg)$/.test(h.id) ? -1000 : y - .06; /* shop floors bring their own view down the atrium: the plain one of the tower would stand in it */ CUTUP.constant = h.id === 'wlg' ? -.9 : -(y + (h.m.H || 2.85) + .04);      /* the outside model's own ground slab would close the atrium over the lower ground */
+  var y = h.g.position.y; plaza(/^w([12gm]|lg)$/.test(h.id)); GROVE.visible = !/^w(lg|g|m)$/.test(h.id); CUT.constant = /^w([12gm]|lg)$/.test(h.id) ? -1000 : y - (h.m.unit && /^a8/.test(h.id) ? .32 : .06); /* the pools of the penthouses lie lower than the floor */ /* shop floors bring their own view down the atrium: the plain one of the tower would stand in it */ CUTUP.constant = h.id === 'wlg' ? -.9 : -(y + (h.m.H || 2.85) + .04);      /* the outside model's own ground slab would close the atrium over the lower ground */
   if (!STOREY || h.hall) return; var g = STOREY.g; g.visible = on; if (on) { g.scale.y = 1; g.position.set(0, y, 0); g.updateMatrixWorld(true); without(STOREY, h.m.unit); ceiling(STOREY, true); }
 }
 /* the plaza of the outside model runs on under the building: cut out where the ground floor looks down into the atrium */
