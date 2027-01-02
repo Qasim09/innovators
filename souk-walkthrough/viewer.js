@@ -204,6 +204,7 @@ function shopSign(x, n, l) {
   if (l) { x.fillStyle = STATE[l.st][1]; x.fillRect(0, 92, 256, 48); x.fillStyle = '#fff'; x.font = '700 28px "Nunito Sans",system-ui,sans-serif'; x.fillText(STATE[l.st][0], 128, 126); }
 }
 function roomEnv(h, id) {        // what glossy surfaces reflect, captured once from the middle of each room
+  if (h.id === 'wr') return envSky;      // in the open air the sky itself; a capture there would hold the sun, too bright for it
   if (!h.env[id]) {
     var q = h[id], t = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType }), c = new T.CubeCamera(.05, 3000, t), was = { t: W.tower.visible, c: h.ceil[0].visible, d: dome.visible, g: h.g.visible, e: scene.environment };
     h.g.visible = true; W.tower.visible = h.real; if (h.real) shell(h, true); dome.visible = false; band.visible = false; h.ceil.forEach(function (o) { o.visible = true; }); scene.environment = envSky;
@@ -296,7 +297,7 @@ function openFloor(id) {
   var f = floorBy(id); if (!f || S.busy) return; hover(null); if (f.plan) return floorView(f);
   if (S.view === 'floor') { closeFloor(); S.floor = null; view('tower'); }
   S.floor = f; body.classList.add('info'); mark(f); touched = true;
-  $('#panel').className = ''; $('#panel').innerHTML = '<figure><img src="' + f.img + '" alt=""></figure><p class="fl">' + esc(f.name) + '</p><h2>' + esc(f.title) + '</h2><p>' + esc(f.text) + '</p><div class="row"><a class="cta" target="_blank" rel="noopener" href="' + esc(CFG.bookUrl) + '">Book a visit</a>' + (f.walk && (CFG.full || []).indexOf(f.walk) >= 0 ? '<button class="ghost" data-a="roof">Walk here</button>' : '') + '<button class="ghost" data-a="close">Back to tower</button></div><ul>' + f.list.map(function (l) { return '<li class="t">' + esc(l) + '</li>'; }).join('') + '</ul>'; $('#panel').scrollTop = 0;
+  $('#panel').className = ''; $('#panel').innerHTML = '<figure><img src="' + f.img + '" alt=""></figure><p class="fl">' + esc(f.name) + '</p><h2>' + esc(f.title) + '</h2><p>' + esc(f.text) + '</p><div class="row">' + (f.walk && (CFG.full || []).indexOf(f.walk) >= 0 ? '<button class="cta" data-a="roof">Walk the rooftop</button>' : '<a class="cta" target="_blank" rel="noopener" href="' + esc(CFG.bookUrl) + '">Book a visit</a>') + '<button class="ghost" data-a="close">Back to tower</button></div><ul>' + f.list.map(function (l) { return '<li class="t">' + esc(l) + '</li>'; }).join('') + '</ul>'; $('#panel').scrollTop = 0;
   var roof = f.id === 'R', y = (f.y0 + f.y1) / 2, o = towerOrbit(); o.t = V(narrow() ? 32 : 38, roof ? 33 : mix(y, 16, .35), -12); o.r = roof ? 74 : 72; o.ph = roof ? .98 : 1.44; o.th = roof ? .30 : .50; if (narrow()) { o.r *= 1.3; o.t.y -= 14; }
   go(o, towerFov(), 2.2);
 }
@@ -344,7 +345,7 @@ async function floorView(f, quick) {
   if (S.busy || (S.view === 'floor' && S.floor === f)) return; S.busy = true; body.classList.add('busy'); body.classList.remove('info'); touched = true; if (S.view === 'tower') mark(f); var z;
   try { z = await makeFloor(f); } catch (e) { console.error(e); S.busy = false; body.classList.remove('busy'); band.want = 0; hint('That floor did not load. Check your connection and try again.'); return; }
   body.classList.remove('busy'); var c0 = Math.min(CUT.constant, 41), a0 = dome.material.uniforms.a.value, flat = !!S.flat, old = F; F = null; if (old) { F = old; dropFloor(); } F = z; if (z.big) { z.big.g.visible = true; trim(z.big); } scene.add(z.g); S.floor = f; S.unit = null; S.kind = null; S.st = null; tint(); squash(flat ? 0 : 1); band.want = 0; near(.4);
-  orbit = floorOrbit(z, flat); var p = orbitPos(orbit); view('floor'); floorPanel(); marks(); hint(flat ? 'Drag to move, scroll to zoom. Click a unit for details.' : 'Drag to turn, right-drag to move, scroll to zoom. Click a unit for details.');
+  orbit = floorOrbit(z, flat); var p = orbitPos(orbit); view('floor'); floorPanel(); marks(); planHint(flat);
   if (quick) { CUT.constant = z.y - .02; setDome(DIM(f)); cam.position.copy(p); cam.fov = planFov(); cam.updateProjectionMatrix(); cam.quaternion.copy(lookQuat(p, orbit.t)); S.busy = false; return; }
   var way = old ? [p] : [cam.position.clone().lerp(p, .5).add(V(0, 9, 0)), p]; S.busy = false;
   return flight({ points: way, q: floorQuat(p), fov: planFov(), time: old ? 1.3 : 2.9, step: function (s) { CUT.constant = mix(c0, z.y - .02, smooth(s * 1.25)); setDome(mix(a0, DIM(f), smooth((s - .35) / .6))); } });
@@ -355,7 +356,7 @@ function closeFloor(quick) { dropFloor(); near(.6); S.unit = null; if (quick) { 
 var lift = null;
 function toTower() { if (S.busy || S.view !== 'floor') return; closeFloor(); S.floor = null; view('tower'); hint(TOWERHINT); go(towerOrbit(), towerFov(), 2.8); }
 function flatten(on) {
-  if (!F || S.busy || !!S.flat === on) return; S.flat = on; var o = floorOrbit(F, on), a = F.up.scale.y; orbit = o; var p = orbitPos(o); floorPanel(true); hint(on ? 'Drag to move, scroll to zoom. Click a unit for details.' : 'Drag to turn, right-drag to move, scroll to zoom. Click a unit for details.');
+  if (!F || S.busy || !!S.flat === on) return; S.flat = on; var o = floorOrbit(F, on), a = F.up.scale.y; orbit = o; var p = orbitPos(o); floorPanel(true); planHint(on);
   flight({ points: [p], q: lookQuat(p, o.t), fov: planFov(), time: 1.5, step: function (s) { if (F) squash(mix(a, on ? 0 : 1, s)); } });
 }
 function kindName(k) { return k === 'shop' ? 'Shop' : CFG.homes[k].short; }
@@ -389,6 +390,7 @@ function unitStock(u) {
 }
 async function jump(id, n) { var f = floorBy(id); if (S.floor !== f) { await floorView(f); } if (S.floor === f) choose(n); }
 function restock() { if (S.home && S.home.hall) paintPlates(S.home, S.floor); document.querySelectorAll('#floors button').forEach(function (b) { var c = stocked(floorBy(b.dataset.f)); b.querySelector('i').textContent = c ? c.free + ' available' : ''; }); if (F && S.view === 'floor' && !fly) { if (S.unit && LV(S.unit)) F.sel.material.color.set(STATE[LV(S.unit).st][1]); tint(); floorPanel(true); marks(); } }
+function planHint(flat) { hint((flat ? 'Drag to move, scroll to zoom.' : 'Drag to turn, right-drag to move, scroll to zoom.') + (F.units.length ? ' Click a unit for details.' : '')); }
 function floorPanel(keep) {
   var f = S.floor, u = S.unit, kinds = [], top = $('#panel').scrollTop; F.units.forEach(function (x) { if (kinds.indexOf(x.kind) < 0) kinds.push(x.kind); }); var n = function (k) { return F.units.filter(function (x) { return x.kind === k; }).length; }, many = function (k) { return k === 'shop' ? 'Shops' : k === 'studio' ? 'Studios' : CFG.homes[k].short; };
   var h = '<div class="lv" role="group" aria-label="Floors">' + CFG.floors.map(function (q) { return '<button data-f="' + q.id + '" aria-label="' + esc(q.name) + '"' + (q === f ? ' aria-current="true"' : '') + '>' + q.tag + '</button>'; }).join('') + '</div><div class="tabs"><button data-a="3d" aria-pressed="' + !S.flat + '">3D</button><button data-a="2d" aria-pressed="' + !!S.flat + '">2D plan</button></div>';
@@ -397,8 +399,7 @@ function floorPanel(keep) {
     var home = u.kind !== 'shop', name = home ? (f.penthouse ? 'Penthouse ' : 'Apartment ') + u.n : 'Shop ' + u.n;
     h += '<p class="fl">' + esc(f.name) + '</p><h2>' + esc(name) + '</h2><p class="ar">' + esc((home ? (f.penthouse ? 'Two bed, ' : CFG.homes[u.kind].name.replace(' Apartment', '') + ', ') : '') + size2(li && li.area || u.area)) + (u.extra ? ' plus ' + size2(u.extra) + ' terrace' : '') + '</p>' + unitStock(u) + (!home && F.big ? '<button class="cta" data-a="in">Walk into this shop</button><p class="sm">The shell follows the plan. Shelves and goods only show how it could look.</p>' : '') + (home ? '<button class="cta" data-a="in">Step inside</button><p class="sm">' + (ready(f, u.n) ? 'Opens ' + esc(name.toLowerCase()) + ' with its own layout. Furniture and finishes show our idea of it.' : 'Opens our ' + esc(CFG.homes[u.kind].short.toLowerCase()) + ' show home. The layout of ' + esc(name.toLowerCase()) + ' can differ.') + '</p>' : '') + (li && li.st === 'sold' ? '' : '<a class="' + (home || F.big ? 'ghost' : 'cta') + '" target="_blank" rel="noopener" href="' + esc(CFG.enquireUrl(name + ' (' + (li ? li.code + ', ' : '') + size2(li && li.area || u.area) + ')', f.name)) + '">Ask about ' + esc(name.toLowerCase()) + '</a>') + '<button class="ghost" data-a="none">Show the whole floor</button>' + asOf();
   } else {
-    h += '<p class="fl">' + esc(f.name) + '</p><h2>' + esc(f.title) + '</h2>' + (f.text ? '<p>' + esc(f.text) + '</p>' : '') + (f.list ? '<ul>' + f.list.map(function (l) { return '<li class="t">' + esc(l) + '</li>'; }).join('') + '</ul>' : '');
-    if (F.big) h += '<button class="cta" data-a="hall">Walk this floor</button>';
+    h += '<p class="fl">' + esc(f.name) + '</p><h2>' + esc(f.title) + '</h2>' + (f.text ? '<p>' + esc(f.text) + '</p>' : '') + (F.big ? '<button class="cta" data-a="hall">Walk this floor</button>' : '') + (f.list ? '<ul>' + f.list.map(function (l) { return '<li class="t">' + esc(l) + '</li>'; }).join('') + '</ul>' : '');
     if (stock && kinds.length) h += '<div class="kinds states" role="group" aria-label="Show one status">' + Object.keys(STATE).filter(function (k) { return stock[k]; }).map(function (k) { return '<button data-st="' + k + '" aria-pressed="' + (S.st === k) + '"><i class="' + k + '"></i>' + STATE[k][0] + ' <b>' + stock[k] + '</b></button>'; }).join('') + '</div>';
     if (kinds.length) h += (kinds.length > 1 ? '<div class="kinds" role="group" aria-label="Show one type">' + kinds.sort().map(function (k) { return '<button data-k="' + k + '" aria-pressed="' + (S.kind === k) + '">' + esc(many(k)) + ' <b>' + n(k) + '</b></button>'; }).join('') + '</div>' : '<p class="sm">' + n(kinds[0]) + ' ' + (f.penthouse ? 'penthouses' : kinds[0] === 'shop' ? 'shops' : 'studios') + '. Choose one:</p>') + '<div class="grid">' + F.units.filter(shown).map(function (x) { var l = LV(x), a = l && l.area || x.area; return '<button data-n="' + x.n + '"' + (l ? ' class="' + l.st + '"' : '') + ' aria-label="' + esc(kindName(x.kind) + ' ' + x.n + ', ' + size2(a) + (l ? ', ' + STATE[l.st][0].toLowerCase() : '')) + '"><b>' + x.n + '</b><small>' + Math.round(a) + '</small></button>'; }).join('') + '</div><p class="sm">Small numbers are sq ft.</p>' + (stock ? asOf() : '');
     h += '<button class="ghost" data-a="exit">Back to tower</button>';

@@ -19,9 +19,9 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
     if (/^(a\d+|hall)$/.test(unit || '')) {
       const id = unit === 'hall' ? 'w' + sheet(fl) : 'a' + sheet(fl) + '_' + unit.slice(1);
       if (await p.evaluate(([f, i]) => !SOUK_VIEWER.S.home || SOUK_VIEWER.S.floor.id !== f || SOUK_VIEWER.S.home.id !== i, [fl, id])) {
-        if (await p.evaluate(() => !!SOUK_VIEWER.S.home)) { await p.evaluate(() => document.querySelector('#panel [data-a=floor]').click()); await p.waitForTimeout(600); await settle(); }
-        if (await p.evaluate(f => !SOUK_VIEWER.F || SOUK_VIEWER.S.floor.id !== f, fl)) { await p.evaluate(f => { SOUK_VIEWER.openFloor(f); }, fl); await p.waitForTimeout(100); await settle(); }
-        await p.evaluate(u => { if (u === 'hall') SOUK_VIEWER.walkFloor(); else { SOUK_VIEWER.choose(+u.slice(1)); } }, unit); await settle(); if (unit !== 'hall') { await p.evaluate(() => { SOUK_VIEWER.stepInside(SOUK_VIEWER.S.unit); }); await settle(); }
+        if (await p.evaluate(() => !!SOUK_VIEWER.S.home)) { await p.evaluate(() => (document.querySelector('#panel [data-a=floor]') || document.querySelector('#plan')).click()); await p.waitForTimeout(600); await settle(); }
+        if (await p.evaluate(f => (!SOUK_VIEWER.F && f !== 'R') || !SOUK_VIEWER.S.floor || SOUK_VIEWER.S.floor.id !== f, fl)) { await p.evaluate(f => { SOUK_VIEWER.openFloor(f); }, fl); await p.waitForTimeout(100); await settle(); }
+        await p.evaluate(u => { if (u === 'hall') { if (SOUK_VIEWER.S.floor.walk) SOUK_VIEWER.walkRoof(SOUK_VIEWER.S.floor); else SOUK_VIEWER.walkFloor(); } else { SOUK_VIEWER.choose(+u.slice(1)); } }, unit); await settle(); if (unit !== 'hall') { await p.evaluate(() => { SOUK_VIEWER.stepInside(SOUK_VIEWER.S.unit); }); await settle(); }
       }
     } else if (fl && await p.evaluate(([f, u]) => !SOUK_VIEWER.S.home || SOUK_VIEWER.S.floor.id !== f || SOUK_VIEWER.S.home.id !== u, [fl, unit])) {
       if (await p.evaluate(() => !!SOUK_VIEWER.S.home)) { await p.evaluate(() => document.querySelector('#home').click()); await p.waitForTimeout(500); await settle(); }
