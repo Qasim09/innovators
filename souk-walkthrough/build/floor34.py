@@ -155,7 +155,7 @@ def balcony(u):
         g = best[1].difference(walls.buffer(.005)).difference(mine); g = max(polys(g), key=lambda p: p.area); out.append(g)
         prism('deck', g, -.15, -.012, bottom=True); e = ls.parallel_offset(BD-.04, 'left' if best[2] > 0 else 'right', join_style=2); pts = list(e.coords); ends = [q[0], q[-1]]
         if math.hypot(pts[0][0]-q[0][0], pts[0][1]-q[0][1]) > math.hypot(pts[-1][0]-q[0][0], pts[-1][1]-q[0][1]): pts = pts[::-1]
-        run = LineString([q[0], *pts, q[-1]]).difference(walls.buffer(.01))
+        run = LineString([q[0], *pts, q[-1]]).difference(walls.buffer(.01)).difference(unary_union([v['g'] for v in rooms.values()]).difference(mine).buffer(-.02))
         for r in ([run] if run.geom_type == 'LineString' else list(run.geoms)):
             if r.length < .2: continue
             prism('white', r.buffer(.05, cap_style=2, join_style=2), -.28, .10); prism('glasst', r.buffer(.006, cap_style=2, join_style=2), .10, 1.05, False); prism('blackm', r.buffer(.022, cap_style=2, join_style=2), 1.05, 1.09, bottom=True)
@@ -315,6 +315,14 @@ def frame_room(r, cx, hide):          # stand where the picture is filled by the
     VIEW = NOTE.get('view', {})      # chosen by eye
     if (N, R['id']) in VIEW:
         c, l = (np.array(turn(q)) for q in VIEW[N, R['id']]); i = np.hypot(*(cx-c).T).argmin(); c = cx[i]; r['cam'][0], r['cam'][2] = round(float(c[0]), 3), round(float(-c[1]), 3); r['look'] = [round(float(l[0]), 3), 1.12, round(float(-l[1]), 3)]; print('  ', name_(r), 'new view'); return
+    if (N, R['id']) in NOTE.get('at', ()):          # straight at the bed, or at the basin, from as far back as the room allows
+        g = rooms[R['cell']]['g']; q = next((i for i in R['items'] if i['t'] == 'bed'), None) ; q = np.array(turn([q['x'], q['y']])) if q else np.array(g.centroid.coords[0]); W_ = walls.union(hide); m = 3.9 if R['type'] != 'bath' else 2.2
+        C_ = cx[shapely.contains_xy(g.buffer(-.3 if R['type'] != 'bath' else .25), cx[:, 0], cx[:, 1])][::3]; best = (-9, C_[0])
+        for p in C_:
+            d = q-p; n = np.linalg.norm(d)
+            if n < .7: continue
+            a_ = math.atan2(d[1], d[0]); w = [min(Point(p).distance(h) if not (h := LineString([p, p+6*np.array([math.cos(a_+math.radians(t)), math.sin(a_+math.radians(t))])]).intersection(W_)).is_empty else 6, 3) for t in range(-36, 37, 8)]; best = max(best, (min(n, m)*1.1-.4*max(0, n-m)+float(np.mean(w))+1.5*min(min(w), 1.2), tuple(p)))
+        p = np.array(best[1]); l = p+(q-p)/np.linalg.norm(q-p)*2.6; r['cam'][0], r['cam'][2] = round(float(p[0]), 3), round(float(-p[1]), 3); r['look'] = [round(float(l[0]), 3), 1.05, round(float(-l[1]), 3)]; print('  ', name_(r), 'at'); return
     if (N, R['id']) in NOTE.get('door', ()):        # no room to stand inside: the view from its door
         c = np.array(rooms[R['cell']]['g'].centroid.coords[0]); o = np.argsort(np.hypot(*(cx-c).T))[:4000]; W_ = shapely.union_all([walls, hide]); L_ = shapely.linestrings(np.stack([cx[o], np.broadcast_to(c, (len(o), 2))], 1)); free_ = ~shapely.intersects(W_, L_); p = cx[o[free_.argmax()]]; l = p+(c-p)/np.linalg.norm(c-p)*2; r['cam'][0], r['cam'][2] = round(float(p[0]), 3), round(float(-p[1]), 3); r['look'] = [round(float(l[0]), 3), 1.0, round(float(-l[1]), 3)]; print('  ', name_(r), 'from the door'); return
     K = .7 if R['type'] in ('bath', 'kitchen') else 1.5; g = rooms[R['cell']]['g']; I = [i for i in R['items'] if i['t'] in ('wardrobe', 'fridge', 'plant', 'shower')]; near_ = walls.union(hide).intersection(g.buffer(.6));

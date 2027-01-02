@@ -57,6 +57,12 @@ def flats(P, N, C, I):
             elif WIDE and soft: im = spread(im, real, max(WIDE/h, 2.5))
             elif WIDE:      # lamps: soft areas are evened out, real shadow edges stay
                 lo_ = spread(im, real, max(WIDE*.55/h, 1.6 if far_ else .8)); m0, m1 = im.mean(-1), lo_.mean(-1); e = gaussian_filter(np.abs(m0-m1), 1.6)/(m1+.04); raw = pic.mean(-1); far = max(WIDE*.55/h, .8); grain = np.sqrt(np.maximum(gaussian_filter(raw**2, far)-gaussian_filter(raw, far)**2, 0))/(m1+.04)*.34; k = np.clip((e-.14-grain)/.22, 0, 1)[..., None]; im = lo_*(1-k)+im*k
+            if WIDE and not far_:          # a few bright dots can survive in very grainy light: anything small that is brighter than its surroundings is brought down
+                from scipy.ndimage import median_filter
+                for _ in range(2): v = im.mean(-1); im = im*np.minimum(1, (1.12*median_filter(v, 9)+.004)/np.maximum(v, 1e-5))[..., None]
+            if far_ and abs(n[1]) < .3 and min(im.shape[:2]) > 24:          # and small dark marks on a big plain wall are filled in
+                from scipy.ndimage import median_filter
+                for _ in range(2): v = im.mean(-1); im = im*np.maximum(1, np.minimum(.9*median_filter(v, 11)/np.maximum(v, 1e-4), 6))[..., None]
             if WIDE and not far_ and abs(n[1]) < .3:          # a low strip along a wall, such as the marble above a worktop: too few samples in its height, so the light is evened out along it
                 from scipy.ndimage import label, find_objects
                 lab, _ = label(real)
