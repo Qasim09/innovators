@@ -60,4 +60,4 @@ for u in [a for a in sys.argv[1:] if a[0] != '-']:
     if u == 'tower':
         s1, s2 = light(z['lm'], 'tower', p['main']), light(z['ls'], 'site', p['site']); pack('tower', twins(p['main']), dict(scale=s1)); pack('site', p['site'], dict(scale=s2)); pack('trees', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)
     else:
-        s = light(z['lm'], u, p['main'], q=90); u in ('w34', 'w67', 'w5') and stairtop(p['main']); pack(u, p['main'], dict(p['meta'], scale=s)); pack(u+'_leaf', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)
+        s = light(z['lm'], u, p['main'], q=90); u in ('w34', 'w67') and stairtop(p['main']); pack(u, p['main'], dict(p['meta'], scale=s)); pack(u+'_leaf', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)
