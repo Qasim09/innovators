@@ -30,6 +30,15 @@ def stairtop(L):       # the shell of the storey above came down into the top of
             A = m['a'][I[0]]; M = np.linalg.solve(np.c_[A[:, [0, 2]], np.ones(3)].astype(float), A[:, 6:10].astype(float)); Q = np.array([[x0, z0], [x1, z0], [x1, z1], [x0, z0], [x1, z1], [x0, z1]]); V = np.repeat(A[:1], 6, 0).copy(); V[:, 0] = Q[:, 0]; V[:, 1] = y; V[:, 2] = Q[:, 1]; V[:, 6:10] = np.c_[Q, np.ones(6)]@M
         n = len(m['a']); m['a'] = np.concatenate([m['a'], V.astype(m['a'].dtype)]); m['idx'] = np.concatenate([m['idx'].ravel(), np.arange(n, n+len(V))]).astype(np.uint32)
         print('  stairwell ceiling', m['mat'], len(V)//3)
+def corners(lm, L):      # the wooden undersides round the atrium lie on top of each other at the corners and baked each other dark: carry on the light of the free part
+    n = lm.shape[1]
+    for m in L:
+        if m['mat'] != 'soffit': continue
+        I = m['idx'].reshape(-1, 3); P, U = m['a'][I][:, :, :3], m['a'][I][:, :, 8:10]*n; lo, hi = P.min(1), P.max(1); flat = (np.cross(P[:, 1]-P[:, 0], P[:, 2]-P[:, 0])[:, 1] < 0) & (hi[:, 1]-lo[:, 1] < .01) & (lo[:, 0] > 27) & (hi[:, 0] < 47.2) & (lo[:, 2] > -28.8) & (hi[:, 2] < -15.2) & ((hi-lo).max(1) > 12)
+        for i in np.flatnonzero(flat)[::2]:
+            (x0, y0), (x1, y1) = np.floor(U[i].min(0)).astype(int)-1, np.ceil(U[i].max(0)).astype(int)+2; k = int((x1-x0)*2.5/(hi[i]-lo[i]).max())+2; rows = lm[y0:y1]
+            rows[:, x0:x0+k] = rows[:, x0+k:x0+k+6].mean(1, keepdims=True); rows[:, x1-k:x1] = rows[:, x1-k-6:x1-k].mean(1, keepdims=True)
+    return lm
 def leafs(L):
     for m in L:         # drop what these unlit materials never read, then merge equal corners
         a = m['a']; a[:, 10:13] /= VS; a[:, 3:10] = 0; m['a'], inv = np.unique(a, axis=0, return_inverse=True); m['idx'] = inv.ravel()[m['idx']].astype(np.uint32)
@@ -60,6 +69,6 @@ for u in [a for a in sys.argv[1:] if a[0] != '-']:
     if u == 'city': pack('city', pickle.load(open(WORK+'/city.pkl', 'rb')), dict(vs=VS), vcol=True, uv=False); continue
     z = np.load(f'{WORK}/{u}.npz'); p = pickle.load(open(f'{WORK}/{u}.pkl', 'rb'))
     if u == 'tower':
-        s1, s2 = light(z['lm'], 'tower', p['main']), light(z['ls'], 'site', p['site']); pack('tower', twins(p['main']), dict(scale=s1)); pack('site', p['site'], dict(scale=s2)); pack('trees', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)
+        s1, s2 = light(corners(z['lm'].copy(), p['main']), 'tower', p['main']), light(z['ls'], 'site', p['site']); pack('tower', twins(p['main']), dict(scale=s1)); pack('site', p['site'], dict(scale=s2)); pack('trees', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)
     else:
         s = light(z['lm'], u, p['main'], q=90); u in STAIR and stairtop(p['main']); pack(u, p['main'], dict(p['meta'], scale=s)); pack(u+'_leaf', leafs(p['leaf']), dict(vs=VS), vcol=True, uv=False, tex=False)

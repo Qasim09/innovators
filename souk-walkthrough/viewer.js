@@ -172,9 +172,9 @@ function makeBand() {      // the gold outline that follows the pointer over the
 async function world(tick) {
   await textures(); tick(); makeSky(); makeBand();
   await Promise.all([
-    Promise.all([geo('tower'), lightmap('tower')]).then(function (r) { build(r[0], { out: 1, cut: [CUT, CUTUP], lm: r[1], scale: r[0].meta.scale }, W.tower); var b = new T.Mesh(raise([[3745, 488, 4375, 488, 4375, 500, 3745, 500], [4], [0, 1, 2, 0, 2, 3]], '#0c2a26', '#0c2a26', 5.56, 7.2), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, clippingPlanes: [CUT, CUTUP], clipIntersection: true })); b.renderOrder = -19; W.tower.add(b); tick(); }),
+    Promise.all([geo('tower'), lightmap('tower')]).then(function (r) { build(r[0], { out: 1, cut: [CUT, CUTUP], lm: r[1], scale: r[0].meta.scale }, W.tower); grove('tower', 'bark'); grove('tower', 'dark2'); var b = new T.Mesh(raise([[3745, 488, 4375, 488, 4375, 500, 3745, 500], [4], [0, 1, 2, 0, 2, 3]], '#0c2a26', '#0c2a26', 5.56, 7.2), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, clippingPlanes: [CUT, CUTUP], clipIntersection: true })); b.renderOrder = -19; W.tower.add(b); tick(); }),
     Promise.all([geo('site'), lightmap('site')]).then(function (r) { build(r[0], { out: 1, cut: [CUTSITE], lm: r[1], scale: r[0].meta.scale }, W.site); tick(); }),
-    geo('trees').then(function (r) { build(r, { out: 1, cut: [CUT, CUTUP], vs: r.meta.vs }, W.trees); tick(); }),
+    geo('trees').then(function (r) { build(r, { out: 1, cut: [CUT, CUTUP], vs: r.meta.vs }, W.trees); grove('trees'); tick(); }),
     Promise.all([geo('city'), load('land').then(async function (d) { LAND.land = await picture(d.near, PHONE ? 2048 : 4096); LAND.landfar = await picture(d.far, PHONE ? 2048 : 4096); LAND.lake = await picture(d.lake, 2048); SITE = d; $('#pins').innerHTML = ['dam', 'airport'].map(function (k) { return '<div><b>' + SIGHTS[k][1] + '</b><span>' + d.km[k] + ' km away</span></div>'; }).join(''); })]).then(function (q) { var r = q[0]; r.meshes.forEach(function (m) { var o = new T.Mesh(m.g, cityMat(m.mat, r.meta.vs)); o.renderOrder = -30; o.matrixAutoUpdate = false; W.city.add(o); }); tick(); })
   ]);
 }
@@ -191,6 +191,17 @@ function home(id) {
 /* every floor and every apartment has its own light picture, so only the last few stay in memory */
 var RECENT = [];
 function wipe(h) { Object.keys(h.env).forEach(function (k) { var e = h.env[k]; if (e.rt && scene.environment !== e) e.rt.dispose(); }); h.env = {}; }
+/* the two trees and plain escalators of the outside model's atrium stand on its ground slab, which the shopping floors cut away: kept apart so that they never hang in the air */
+var GROVE = new T.Group();
+function grove(group, name) {
+  W[group].children.slice().forEach(function (o) {
+    if (name && o.name !== name) return; var g = o.geometry, p = g.attributes.position, I = g.index.array, a = [], b = [];
+    for (var i = 0; i < I.length; i += 3) { var x = p.getX(I[i]), y = p.getY(I[i]), z = p.getZ(I[i]); (x > 30.3 && x < 43.9 && z > -25.3 && z < -18.7 && y > (name === 'dark2' ? -.6 : .3) && y < (name === 'dark2' ? 8.4 : 7) ? b : a).push(I[i], I[i + 1], I[i + 2]); }
+    if (!b.length) return; var n = new T.BufferGeometry(); for (var k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(b); g.setIndex(a);
+    var m = new T.Mesh(n, o.material); m.name = o.name; m.matrixAutoUpdate = false; m.renderOrder = o.renderOrder; GROVE.add(m);
+  });
+  W.tower.add(GROVE);
+}
 function trim(h) {
   if (!h.real) return; RECENT = RECENT.filter(function (o) { return o !== h; }); RECENT.unshift(h); var rooms = PHONE ? 2 : 6, halls = PHONE ? 1 : 2;
   RECENT = RECENT.filter(function (o) {
@@ -286,13 +297,13 @@ function ceiling(h, on) { h.ceil.forEach(function (o) { o.visible = on; }); h.g.
 function setDome(a) { dome.material.uniforms.a.value = a; dome.visible = a > 0; outside(a < 1); W.tower.visible = a < 1 && (!S.home || S.home.real); if (S.home && S.home.real) shell(S.home, a < 1); }
 var STOREY = null;              // the fully built storey, once loaded
 function shell(h, on) {         // inside a real apartment: the rest of its storey around it, and the tower above and below
-  var y = h.g.position.y; plaza(/^w([12gm]|lg)$/.test(h.id)); CUT.constant = /^w([12gm]|lg)$/.test(h.id) ? -1000 : y - .06; /* shop floors bring their own view down the atrium: the plain one of the tower would stand in it */ CUTUP.constant = h.id === 'wlg' ? -.9 : -(y + (h.m.H || 2.85) + .04);      /* the outside model's own ground slab would close the atrium over the lower ground */
+  var y = h.g.position.y; plaza(/^w([12gm]|lg)$/.test(h.id)); GROVE.visible = !/^w(lg|g|m)$/.test(h.id); CUT.constant = /^w([12gm]|lg)$/.test(h.id) ? -1000 : y - .06; /* shop floors bring their own view down the atrium: the plain one of the tower would stand in it */ CUTUP.constant = h.id === 'wlg' ? -.9 : -(y + (h.m.H || 2.85) + .04);      /* the outside model's own ground slab would close the atrium over the lower ground */
   if (!STOREY || h.hall) return; var g = STOREY.g; g.visible = on; if (on) { g.scale.y = 1; g.position.set(0, y, 0); g.updateMatrixWorld(true); without(STOREY, h.m.unit); ceiling(STOREY, true); }
 }
 /* the plaza of the outside model runs on under the building: cut out where the ground floor looks down into the atrium */
 var UNDER = [new T.Plane(V(-1, 0, 0), 14.7), new T.Plane(V(1, 0, 0), -60), new T.Plane(V(0, 0, -1), -38), new T.Plane(V(0, 0, 1), 0)];
 function plaza(open) { W.site.children.forEach(function (o) { o.material.clippingPlanes = open ? UNDER : [CUTSITE]; }); W.city.children.forEach(function (o) { o.material.clipIntersection = true; o.material.clippingPlanes = open ? UNDER : null; }); }
-function unshell() { plaza(false); CUTUP.constant = -1000; if (STOREY) { STOREY.g.visible = false; without(STOREY, 0); } }
+function unshell() { plaza(false); GROVE.visible = true; CUTUP.constant = -1000; if (STOREY) { STOREY.g.visible = false; without(STOREY, 0); } }
 function storey(f) { return home('w' + f.plan).then(function (h) { return STOREY = h; }); }
 function ready(f, n) { return full(f) && ((CFG.inside || {})[f.plan] || []).indexOf(n) >= 0; }
 function full(f) { return (CFG.full || []).indexOf(f.plan) >= 0; }
