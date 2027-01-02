@@ -85,12 +85,22 @@ To refresh it, download the sheet as CSV and run `python build/stock.py inventor
 Units are matched by number: `G-01`, `M-1`, `1F-1`, `3F-01`. Keep that pattern, and keep the column headings `Unit #`, `Final Area(SFT)`, `Disc 1`,
 `Disc 2`, `Rate`, `Total Price` and `Status`. An empty status counts as available, as on the inventory page.
 
+## Dam and airport views
+
+The land 9 km each way is real: heights from the public elevation tiles (Mapzen/AWS Terrain Tiles, SRTM), colours and the outline of the lake from a satellite picture of 1 October 2026
+(contains modified Copernicus Sentinel data 2026; that credit must stay on the page). The lake lies at its measured level and the airport terminal stands at its real place with an estimated height.
+Houses stand where the picture shows buildings, but their shape and height are guesses. New buildings could change the view.
+
+`config.js` lists under `views` the homes that see the dam or the airport, and where to stand. `node build/views.js 3 4 5 6 7 8 R > views.json` tests every balcony against the building,
+`python build/addviews.py views.json` writes the result. On the plan, the "Dam view" label follows the category in the inventory sheet; the button inside the home follows the test.
+To rebuild the land: `python build/survey.py <folder with rasterio>`, `python build/city.py`, `python build/pack.py city`.
+
 ## Accuracy
 
 This is an artist's impression. Floor plans, unit numbers and areas are read from the V7 layout sheets.
 The building's outline, courtyard and atrium follow those sheets; facades follow the project renders.
 The road, fields, walls and houses around the plot were traced from a map view, so positions are approximate and heights are estimated;
-land further out is invented. On every floor but the rooftop, walls, doors, windows, shop fronts and parking bays are read from the sheets;
+beyond that the land is real (see below). On every floor but the rooftop, walls, doors, windows, shop fronts and parking bays are read from the sheets;
 heights, furniture, finishes and the look of the passages are our own design. Shop fittings, food stalls, market stalls, gym and play equipment and the parked cars are examples.
 No sheet was drawn for the rooftop, so its layout is our own, over the lifts and stairs of the floors below. The sheets draw 57 parking bays on B1 and 67 on B2, and the model follows the drawing.
 The glass roof over the atrium is an assumption.

@@ -286,7 +286,8 @@ function ceiling(h, on) { h.ceil.forEach(function (o) { o.visible = on; }); h.g.
 function setDome(a) { dome.material.uniforms.a.value = a; dome.visible = a > 0; outside(a < 1); W.tower.visible = a < 1 && (!S.home || S.home.real); if (S.home && S.home.real) shell(S.home, a < 1); }
 var STOREY = null;              // the fully built storey, once loaded
 function shell(h, on) {         // inside a real apartment: the rest of its storey around it, and the tower above and below
-  var y = h.g.position.y; plaza(/^w([12gm]|lg)$/.test(h.id)); CUT.constant = /^w([12gm]|lg)$/.test(h.id) ? -1000 : y - .06; /* shop floors bring their own view down the atrium: the plain one of the tower would stand in it */ CUTUP.constant = -(y + (h.m.H || 2.85) + .04); if (!STOREY || h.hall) return; var g = STOREY.g; g.visible = on; if (on) { g.scale.y = 1; g.position.set(0, y, 0); g.updateMatrixWorld(true); without(STOREY, h.m.unit); ceiling(STOREY, true); }
+  var y = h.g.position.y; plaza(/^w([12gm]|lg)$/.test(h.id)); CUT.constant = /^w([12gm]|lg)$/.test(h.id) ? -1000 : y - .06; /* shop floors bring their own view down the atrium: the plain one of the tower would stand in it */ CUTUP.constant = h.id === 'wlg' ? -.9 : -(y + (h.m.H || 2.85) + .04);      /* the outside model's own ground slab would close the atrium over the lower ground */
+  if (!STOREY || h.hall) return; var g = STOREY.g; g.visible = on; if (on) { g.scale.y = 1; g.position.set(0, y, 0); g.updateMatrixWorld(true); without(STOREY, h.m.unit); ceiling(STOREY, true); }
 }
 /* the plaza of the outside model runs on under the building: cut out where the ground floor looks down into the atrium */
 var UNDER = [new T.Plane(V(-1, 0, 0), 14.7), new T.Plane(V(1, 0, 0), -60), new T.Plane(V(0, 0, -1), -38), new T.Plane(V(0, 0, 1), 0)];
@@ -555,7 +556,7 @@ function clear(h, a, b) { var n = Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1])
 /* ---------- what can be seen from a balcony: build/views.js tested every one of them against the building and the land ---------- */
 var SIGHTS = { dam: ['Dam view', 'Dam'], airport: ['Airport view', 'Islamabad International Airport'] };
 function sights(h, f) { var v = ((CFG.views || {})[f.id] || {})[h.real || h.hall ? h.m.unit || 0 : -1]; return h.g && (h.real || h.hall) && v || {}; }
-function seen(f, n) { var v = ((CFG.views || {})[f.id] || {})[n]; return v ? '<p class="seen">' + Object.keys(SIGHTS).filter(function (k) { return v[k]; }).map(function (k) { return '<span>' + SIGHTS[k][0] + '</span>'; }).join('') + '</p>' : ''; }
+function seen(f, n) { var v = ((CFG.views || {})[f.id] || {})[n]; var l = window.SOUK_LIVE ? SOUK_LIVE.get(f.id, n) : null, other = l && l.cat && !/dam/i.test(l.cat);      /* the price list decides which homes are sold as dam view */ return v ? '<p class="seen">' + Object.keys(SIGHTS).filter(function (k) { return v[k] && !(k === 'dam' && other); }).map(function (k) { return '<span>' + SIGHTS[k][0] + '</span>'; }).join('') + '</p>' : ''; }
 function eyeFov(deg) { return clamp(2 * Math.atan(Math.tan(deg * Math.PI / 360) / (innerWidth / innerHeight)) * 180 / Math.PI, 10, 46); }
 function unsight() { if (!S.sight) return; S.sight = null; body.classList.remove('sight'); sightButtons(); }
 function sightButtons() { var v = S.home && S.floor ? sights(S.home, S.floor) : {}; $('#sights').innerHTML = Object.keys(SIGHTS).filter(function (k) { return v[k]; }).map(function (k) { return '<button data-s="' + k + '" aria-pressed="' + (S.sight === k) + '">' + (S.sight === k ? 'Step back' : SIGHTS[k][0]) + '</button>'; }).join(''); }
