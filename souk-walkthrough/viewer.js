@@ -15,6 +15,8 @@ function fail(msg) { body.dataset.view = 'load'; $('#load p').textContent = msg;
 var scripts = {};
 function load(name) {
   if (scripts[name]) return scripts[name];
+  var part = window.SOUK_CONFIG.packed && name.match(/^(a\d\w*_\d+|w\w+?)_(lm|leaf)$/);      // in the packed folder these are inside the home's own file
+  if (part) return scripts[name] = load(part[1]).then(function () { var d = window.SOUK[name]; delete window.SOUK[name]; if (!d) throw new Error(name); return d; });
   return scripts[name] = new Promise(function (ok, no) {
     if (window.SOUK[name]) return ok(window.SOUK[name]);
     var s = document.createElement('script'); s.src = 'data/' + name + '.js'; s.onload = function () { var d = window.SOUK[name]; delete window.SOUK[name]; s.remove(); d ? ok(d) : no(new Error(name)); };
@@ -516,7 +518,7 @@ function about(h, f) {          // what the panel says about a real apartment or
   return { name: 'Apartment ' + u.n, ar: CFG.homes[u.kind].name.replace(' Apartment', '') + ', ' + size2(a) + (u.extra ? ' plus ' + size2(u.extra) + ' terrace' : ''), stock: l ? '<div class="price">' + pill(l) + (sold ? '' : '<strong>' + (l.price ? crore(l.price) : 'Price on request') + '</strong>') + '</div>' : '', pay: (l && l.price && !sold ? payPlan(l.price) : '') + (l ? asOf() : ''), line: '' };
 }
 function ui() {
-  var f = S.floor, h = S.home; if (!h) return; var c = CFG.homes[h.id] || about(h, f), src = function (r) { return 'img/r_' + h.id + '_' + r.id + '.jpg'; };
+  var f = S.floor, h = S.home; if (!h) return; var c = CFG.homes[h.id] || about(h, f), src = function (r) { var p = (window.SOUK_PICS || {})[h.id]; return p && p[r.id] || 'img/r_' + h.id + '_' + r.id + '.jpg'; };
   $('#plan').textContent = h.hall ? f.walk ? 'Back to the tower' : 'Back to the floor plan' : 'Floor plan'; $('#out').hidden = !h.real || h.hall; $('#panel').className = 'home'; $('#panel').innerHTML = (f.homes && f.homes.length > 1 && !S.from ? '<div class="tabs">' + f.homes.map(function (u) { return '<button data-u="' + u + '" aria-pressed="' + (u === h.id) + '">' + esc(CFG.homes[u].short) + '</button>'; }).join('') + '</div>' : '') + '<p class="fl">' + esc(f.name + (h.real ? '' : S.from ? ', ' + (f.penthouse ? 'penthouse ' : 'apartment ') + S.from.n : ', ' + f.title)) + '</p><h2>' + esc(c.name) + '</h2><p class="ar">' + (h.real ? esc(c.ar) : S.from ? 'Unit ' + S.from.n + ' is ' + size2(S.from.area) + '. This show home is about ' + c.area + ' sq ft' : 'About ' + c.area + ' sq ft with balcony') + '</p>' + (h.real ? c.stock : '<p class="ln">' + esc(c.line) + '</p>') + '<div class="row"><a class="cta" target="_blank" rel="noopener" href="' + esc(CFG.enquireUrl(S.from ? (f.penthouse ? 'penthouse ' : 'apartment ') + S.from.n : c.name, f.name)) + '">Ask about this home</a><button class="ghost" data-a="floor">Back to ' + esc(f.name.toLowerCase()) + '</button></div><ul>' +
     h.rooms.map(function (r) { return '<li><button data-r="' + r.id + '"><img src="' + src(r) + '" alt="" loading="lazy"><span><b>' + esc(r.name) + '</b><small>' + esc(r.dims) + '</small></span></button></li>'; }).join('') + '</ul>' + (c.pay || '');
   $('#strip').innerHTML = h.rooms.map(function (r) { return '<button data-r="' + r.id + '"' + (r.id === S.room ? ' class="on" aria-current="true"' : '') + '><img src="' + src(r) + '" alt=""><span>' + esc(r.name) + '</span></button>'; }).join('');

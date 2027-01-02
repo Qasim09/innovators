@@ -37,10 +37,11 @@ def flats(P, N, C, I):
     far_ = WIDE > .2; arc = cKDTree(P[bent(N) & (np.abs(N[:, 1]) < .3) & tall(P, N)][::3]) if far_ else None
     for g in np.flatnonzero(cnt > (70 if WIDE else 250)):
         t = order[start[g]:start[g+1]]; p = P[t]; n = N[t[0]]; a = np.cross(n, [0, 1, 0] if abs(n[1]) < .9 else [1, 0, 0]); a /= np.linalg.norm(a); b = np.cross(n, a); q2 = np.stack([p@a, p@b], 1); lo = q2.min(0); ext = np.ptp(q2, axis=0)
-        if ext.min() < .10: continue
+        post = WIDE and not far_ and abs(n[1]) < .3 and ext[1] > 1.2 and ext[0] < .45          # the narrow end of a wall, or a slim pillar
+        if ext.min() < (.05 if post else .10): continue
         if far_ and abs(n[1]) < .5 and (ext.min() < .62 and len(t) > 250 or (ext.min() < 1.5 and (bent(n) or arc.query(p[::4])[0].min() < .10))): continue        # strips of a curved wall are blended into each other below
         tree = cKDTree(q2); gap = lambda a: tree.query(a, k=6, workers=-1)[0][:, 5]/1.42; d = gap(q2[::max(1, len(q2)//4000)]) if WIDE else tree.query(q2[::max(1, len(q2)//4000)], k=2, workers=-1)[0][:, 1]; h = float(np.clip(np.median(d), .006, .6 if far_ else .2)); 
-        if len(t) < 250 and h < (.12 if far_ else .05): continue
+        if len(t) < 250 and h < (.12 if far_ else .05) and not post: continue
         w, hh = (np.ceil(ext/h).astype(int)+17)
         if w*hh > 9e6 and not far_: continue
         if w*hh > 9e6: h *= (w*hh/8e6)**.5; w, hh = (np.ceil(ext/h).astype(int)+17)
@@ -61,6 +62,7 @@ def flats(P, N, C, I):
                 lab, _ = label(real)
                 for i, box in enumerate(find_objects(lab), 1):
                     if (box[0].stop-box[0].start)*h < .8 and (box[1].stop-box[1].start)*h > 1.1: m_ = lab[box] == i; im[box] = np.where(m_[..., None], spread(im[box], m_, (.035/h, .3/h)), im[box])
+            if post: im = spread(im, real, (.45/h, .06/h)); rough = None          # too few samples across it: the light is evened out up and down
             if rough is not None and rough.any(): im = np.where(rough[..., None], spread(im, rough, (.8 if far_ else .25)/h), im)
             res = res+np.stack([map_coordinates(im[..., c], [at[:, 1], at[:, 0]], order=1, mode='nearest') for c in range(3)], 1)
         out[t] = res; done[t] = True
